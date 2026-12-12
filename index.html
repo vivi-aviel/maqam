@@ -122,11 +122,13 @@
 
 <div class="sheet hide" id="setSheet">
   <div class="card">
-    <h3>הגדרות · גרסה 3</h3>
+    <h3>הגדרות · גרסה 4</h3>
     <label for="outSel">שליחה אל (Output)</label>
     <select id="outSel"></select>
     <label for="inSel">קבלה מ (Input)</label>
     <select id="inSel"></select>
+    <label>כיול – אם הרבע נופל על תו אחר, מזיזים כאן עד שהוא על התו הנכון</label>
+    <div class="btns"><button id="shMinus">− חצי טון</button><button id="shVal" style="flex:.6">0</button><button id="shPlus">+ חצי טון</button></div>
     <div class="btns"><button id="resend">שלח כוונון שוב</button><button class="pri" id="setClose">סגור</button></div>
   </div>
 </div>
@@ -154,7 +156,7 @@ const MANUAL = { ar: -50, tr: -23, my: -50 };
 const SCALE_NO = 15, SCALE_TYPE = 11 + SCALE_NO;
 
 const blank = () => ({ maqam: 'free', marks: {}, edited: false });
-let S = { tab: 'ar', root: 0, t: 0, ar: blank(), tr: blank(), my: blank(), mine: [] };
+let S = { tab: 'ar', root: 0, t: 0, shift: 0, ar: blank(), tr: blank(), my: blank(), mine: [] };
 try { const saved = JSON.parse(localStorage.getItem('maqam-state') || 'null'); if (saved) S = Object.assign(S, saved); } catch (e) {}
 const persist = () => { try { localStorage.setItem('maqam-state', JSON.stringify(S)); } catch (e) {} };
 
@@ -174,7 +176,8 @@ function param(typ, soc, sub, pid, idx, value) {
 const tx = (m) => { if (out) try { out.send(m); } catch (e) {} };
 function sendScale() {
   const marks = cur().marks;
-  for (let pc = 0; pc < 12; pc++) { const v = marks[rel(pc)]; tx(param(0x0F, 0, SCALE_NO, 38, pc, v === undefined ? 0 : v)); }
+  const sh = S.shift || 0;
+  for (let pc = 0; pc < 12; pc++) { const v = marks[rel(pc)]; tx(param(0x0F, 0, SCALE_NO, 38, (((pc + sh) % 12) + 12) % 12, v === undefined ? 0 : v)); }
 }
 function pointSound() {
   tx(param(0x00, 0, 0, 10, 0, SCALE_TYPE)); tx(param(0x00, 0, 0, 11, 0, 0));
@@ -275,6 +278,11 @@ $('saveOk').onclick = () => {
 $('gear').onclick = $('status').onclick = () => $('setSheet').classList.remove('hide');
 $('setClose').onclick = () => $('setSheet').classList.add('hide');
 $('resend').onclick = () => sendAll();
+const showShift = () => { const v = S.shift || 0; $('shVal').textContent = v > 0 ? '+' + v : v < 0 ? '−' + Math.abs(v) : '0'; };
+$('shMinus').onclick = () => { S.shift = Math.max(-6, (S.shift || 0) - 1); persist(); showShift(); sendScale(); };
+$('shPlus').onclick = () => { S.shift = Math.min(6, (S.shift || 0) + 1); persist(); showShift(); sendScale(); };
+$('shVal').onclick = () => { S.shift = 0; persist(); showShift(); sendScale(); };
+showShift();
 $('outSel').onchange = () => { out = access.outputs.get($('outSel').value); sendAll(); };
 $('inSel').onchange = () => setInput($('inSel').value);
 
