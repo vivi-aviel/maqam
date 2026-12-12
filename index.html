@@ -122,7 +122,7 @@
 
 <div class="sheet hide" id="setSheet">
   <div class="card">
-    <h3>הגדרות · גרסה 6</h3>
+    <h3>הגדרות · גרסה 7</h3>
     <label for="outSel">שליחה אל (Output)</label>
     <select id="outSel"></select>
     <label for="inSel">קבלה מ (Input)</label>
@@ -160,7 +160,7 @@ const persist = () => { try { localStorage.setItem('maqam-state', JSON.stringify
 
 const $ = (id) => document.getElementById(id);
 const cur = () => S[S.tab];
-const off = () => (((S.root + S.t) % 12) + 12) % 12;
+const off = () => ((S.root % 12) + 12) % 12; // quarter tones stay on the same keys when transposing
 const rel = (pc) => (((pc - off()) % 12) + 12) % 12;
 const presets = () => (S.tab === 'ar' ? AR : S.tab === 'tr' ? TR : S.mine);
 const fmt = (v) => (v > 0 ? '+' + v : '−' + Math.abs(v));
