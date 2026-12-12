@@ -7,14 +7,20 @@
 <style>
   body{margin:0;background:#14130F;color:#F2EEE6;font-family:-apple-system,system-ui,sans-serif;padding:20px}
   h1{font-size:22px;margin:0 0 4px}
-  p{color:#A39D92;font-size:14px;margin:0 0 16px}
+  h2{font-size:17px;margin:22px 0 4px}
+  p{color:#A39D92;font-size:14px;margin:0 0 12px}
   label{display:block;font-size:13px;color:#A39D92;margin:14px 0 6px}
   select,button{font-size:17px;border-radius:12px;font-family:inherit}
   select{width:100%;padding:12px;background:#1E1C18;color:#F2EEE6;border:1px solid #2E2B25}
   .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
   button{flex:1;min-width:140px;min-height:52px;border:1px solid #2E2B25;background:#1E1C18;color:#F2EEE6;font-weight:600}
   button.acc{background:#F2A33A;color:#14130F;border-color:#F2A33A}
-  #log{margin-top:16px;font:13px ui-monospace,monospace;color:#C9C3B8;background:#0D0C0A;border-radius:12px;padding:10px;height:140px;overflow:auto;direction:ltr;text-align:left}
+  .keys{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;direction:ltr;margin-top:10px}
+  .keys button{min-width:0;min-height:56px}
+  .keys button.on{background:#F2A33A;color:#14130F;border-color:#F2A33A}
+  .switch{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:16px}
+  .switch input{width:26px;height:26px}
+  #log{margin-top:16px;font:13px ui-monospace,monospace;color:#C9C3B8;background:#0D0C0A;border-radius:12px;padding:10px;height:120px;overflow:auto;direction:ltr;text-align:left}
   #status{font-weight:700}
 </style>
 </head>
@@ -24,20 +30,25 @@
 
 <label for="out">לאן לשלוח (Output)</label>
 <select id="out"></select>
+<label for="inp">מאיפה לקבל (Input)</label>
+<select id="inp"></select>
 
-<label>בדיקה 1 – תו מהאייפון</label>
+<h2>בדיקה 3 – רק התווים שמסומנים יורדים</h2>
+<p>מסמנים תווים, מדליקים ניתוב, ומנגנים על ה-Kronos. תווים מסומנים נשלחים לערוץ 2 (נמוך ברבע טון), השאר לערוץ 1.</p>
+<div class="keys" id="keys"></div>
+<div class="switch"><input type="checkbox" id="route"><label for="route" style="margin:0;color:#F2EEE6">הפעל ניתוב מהמקלדת של ה-Kronos</label></div>
+
+<h2>בדיקות 1–2</h2>
 <div class="row">
   <button id="cNormal">דו רגיל</button>
   <button id="cQuarter" class="acc">דו פחות רבע טון</button>
 </div>
-
-<label>בדיקה 2 – מנגנים על המקלדת של ה-Kronos</label>
 <div class="row">
   <button id="bendOn" class="acc">הורד הכול ברבע טון</button>
   <button id="bendOff">החזר לרגיל</button>
 </div>
 
-<label>טווח ה-Pitch Bend של הצליל ב-Kronos (בחצאי טון)</label>
+<label for="range">טווח ה-Pitch Bend של הצליל ב-Kronos (בחצאי טון)</label>
 <select id="range">
   <option value="1">±1</option>
   <option value="2" selected>±2</option>
@@ -47,53 +58,90 @@
 <div id="log"></div>
 
 <script>
-let access = null, out = null;
+const N = ['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+let access = null, out = null, inp = null;
+const marked = new Set();
+const held = new Map();
 const $ = (id) => document.getElementById(id);
-const log = (s) => { $('log').textContent = s + '\n' + $('log').textContent; };
+const log = (s) => { $('log').textContent = s + '\n' + $('log').textContent.slice(0, 3000); };
 
 function bendValue(cents) {
   const range = Number($('range').value) * 100;
   return Math.max(0, Math.min(16383, Math.round(8192 + (cents / range) * 8192)));
 }
-function send(bytes) {
-  if (!out) { log('אין Output נבחר'); return; }
-  out.send(bytes); log('→ ' + bytes.join(', '));
-}
-function bend(cents, ch = 0) { const v = bendValue(cents); send([0xE0 | ch, v & 127, v >> 7]); }
+function send(bytes, quiet) { if (!out) return; out.send(bytes); if (!quiet) log('→ ' + bytes.join(', ')); }
+function bend(cents, ch) { const v = bendValue(cents); send([0xE0 | ch, v & 127, v >> 7]); }
 function note(n, cents) {
-  bend(cents);
-  send([0x90, n, 100]);
-  setTimeout(() => { send([0x80, n, 0]); bend(0); }, 900);
+  bend(cents, 0); send([0x90, n, 100]);
+  setTimeout(() => { send([0x80, n, 0]); bend(0, 0); }, 900);
+}
+function prepareChannels() { bend(0, 0); bend(-50, 1); }
+
+function onInput(e) {
+  const d = e.data, st = d[0];
+  if (st >= 0xF0) return;
+  if (!$('route').checked) return;
+  const type = st & 0xF0;
+  if ((type === 0x90 && d[2] > 0)) {
+    const ch = marked.has(d[1] % 12) ? 1 : 0;
+    held.set(d[1], ch);
+    send([0x90 | ch, d[1], d[2]], true);
+  } else if (type === 0x80 || (type === 0x90 && d[2] === 0)) {
+    const ch = held.has(d[1]) ? held.get(d[1]) : 0;
+    held.delete(d[1]);
+    send([0x80 | ch, d[1], 0], true);
+  } else if (type === 0xE0) {
+    send([0xE0, d[1], d[2]], true);
+  } else {
+    send([type | 0, d[1], d[2]].slice(0, d.length), true);
+    send([type | 1, d[1], d[2]].slice(0, d.length), true);
+  }
 }
 
-function fillOutputs() {
-  const sel = $('out'); sel.innerHTML = '';
-  let pick = null;
-  access.outputs.forEach((o) => {
-    const opt = document.createElement('option');
-    opt.value = o.id; opt.textContent = o.name; sel.appendChild(opt);
-    if (/kronos/i.test(o.name)) pick = o.id;
+function buildKeys() {
+  const box = $('keys');
+  N.forEach((name, pc) => {
+    const b = document.createElement('button');
+    b.textContent = name;
+    b.onclick = () => { marked.has(pc) ? marked.delete(pc) : marked.add(pc); b.classList.toggle('on', marked.has(pc)); };
+    box.appendChild(b);
   });
-  if (!sel.options.length) { $('status').textContent = 'לא נמצא אף מכשיר'; out = null; return; }
-  if (pick) sel.value = pick;
-  out = access.outputs.get(sel.value);
-  $('status').textContent = pick ? 'Kronos מחובר ✓' : 'Kronos לא נמצא – בחר ידנית';
 }
 
-$('out').onchange = () => { out = access.outputs.get($('out').value); log('נבחר: ' + out.name); };
+function fill() {
+  const so = $('out'), si = $('inp');
+  so.innerHTML = ''; si.innerHTML = '';
+  let po = null, pi = null;
+  access.outputs.forEach((o) => { so.add(new Option(o.name, o.id)); if (/kronos/i.test(o.name)) po = o.id; });
+  access.inputs.forEach((i) => { si.add(new Option(i.name, i.id)); if (/kronos/i.test(i.name)) pi = i.id; });
+  if (po) so.value = po;
+  if (pi) si.value = pi;
+  out = so.value ? access.outputs.get(so.value) : null;
+  setInput(si.value);
+  $('status').textContent = po ? 'Kronos מחובר ✓' : 'Kronos לא נמצא – בחר ידנית';
+  if (out) prepareChannels();
+}
+function setInput(id) {
+  if (inp) inp.onmidimessage = null;
+  inp = id ? access.inputs.get(id) : null;
+  if (inp) inp.onmidimessage = onInput;
+}
+
+$('out').onchange = () => { out = access.outputs.get($('out').value); prepareChannels(); };
+$('inp').onchange = () => setInput($('inp').value);
+$('range').onchange = prepareChannels;
+$('route').onchange = () => { prepareChannels(); log($('route').checked ? 'ניתוב פעיל' : 'ניתוב כבוי'); };
 $('cNormal').onclick = () => note(60, 0);
 $('cQuarter').onclick = () => note(60, -50);
-$('bendOn').onclick = () => bend(-50);
-$('bendOff').onclick = () => bend(0);
+$('bendOn').onclick = () => bend(-50, 0);
+$('bendOff').onclick = () => bend(0, 0);
+buildKeys();
 
 if (!navigator.requestMIDIAccess) {
   $('status').textContent = 'הדפדפן לא תומך ב-MIDI – פתח ב-MIDIWeb Browser';
 } else {
-  navigator.requestMIDIAccess({ sysex: false }).then((a) => {
-    access = a; fillOutputs();
-    a.onstatechange = fillOutputs;
-    a.inputs.forEach((i) => { i.onmidimessage = (e) => log('← ' + i.name + ': ' + Array.from(e.data).join(', ')); });
-  }, (err) => { $('status').textContent = 'אין הרשאת MIDI: ' + err; });
+  navigator.requestMIDIAccess({ sysex: false }).then((a) => { access = a; fill(); a.onstatechange = fill; },
+    (err) => { $('status').textContent = 'אין הרשאת MIDI: ' + err; });
 }
 </script>
 </body>
