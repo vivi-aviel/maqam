@@ -279,6 +279,7 @@ $('outSel').onchange = () => { out = access.outputs.get($('outSel').value); send
 $('inSel').onchange = () => setInput($('inSel').value);
 
 buildKeyboard(); render();
+if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('./sw.js').catch(() => {}); } catch (e) {} }
 if (navigator.requestMIDIAccess) {
   navigator.requestMIDIAccess({ sysex: true }).then((a) => { access = a; fillPorts(); a.onstatechange = fillPorts; }, () => setStatus(false));
 } else { setStatus(false); $('status').querySelector('span').textContent = 'פתח ב-MIDIWeb Browser'; }
