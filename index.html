@@ -7,107 +7,83 @@
 <style>
   body{margin:0;background:#14130F;color:#F2EEE6;font-family:-apple-system,system-ui,sans-serif;padding:20px}
   h1{font-size:22px;margin:0 0 4px}
-  h2{font-size:17px;margin:22px 0 4px}
   p{color:#A39D92;font-size:14px;margin:0 0 12px}
   label{display:block;font-size:13px;color:#A39D92;margin:14px 0 6px}
   select,button{font-size:17px;border-radius:12px;font-family:inherit}
   select{width:100%;padding:12px;background:#1E1C18;color:#F2EEE6;border:1px solid #2E2B25}
-  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
-  button{flex:1;min-width:140px;min-height:52px;border:1px solid #2E2B25;background:#1E1C18;color:#F2EEE6;font-weight:600}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  button{flex:1;min-width:140px;min-height:56px;border:1px solid #2E2B25;background:#1E1C18;color:#F2EEE6;font-weight:600}
   button.acc{background:#F2A33A;color:#14130F;border-color:#F2A33A}
   .keys{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;direction:ltr;margin-top:10px}
   .keys button{min-width:0;min-height:56px}
   .keys button.on{background:#F2A33A;color:#14130F;border-color:#F2A33A}
-  .switch{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:16px}
-  .switch input{width:26px;height:26px}
-  #log{margin-top:16px;font:13px ui-monospace,monospace;color:#C9C3B8;background:#0D0C0A;border-radius:12px;padding:10px;height:120px;overflow:auto;direction:ltr;text-align:left}
+  #log{margin-top:16px;font:12px ui-monospace,monospace;color:#C9C3B8;background:#0D0C0A;border-radius:12px;padding:10px;height:150px;overflow:auto;direction:ltr;text-align:left;white-space:pre-wrap}
   #status{font-weight:700}
 </style>
 </head>
 <body>
-<h1>בדיקת רבע טון ל-Kronos</h1>
+<h1>בדיקה 4 – כוונון ישיר של ה-Kronos</h1>
 <p>סטטוס: <span id="status">מחפש MIDI…</span></p>
 
-<label for="out">לאן לשלוח (Output)</label>
+<label for="out">Output</label>
 <select id="out"></select>
-<label for="inp">מאיפה לקבל (Input)</label>
+<label for="inp">Input</label>
 <select id="inp"></select>
 
-<h2>בדיקה 3 – רק התווים שמסומנים יורדים</h2>
-<p>מסמנים תווים, מדליקים ניתוב, ומנגנים על ה-Kronos. תווים מסומנים נשלחים לערוץ 2 (נמוך ברבע טון), השאר לערוץ 3.</p>
+<label>מסמנים תווים (אחרי השליחה הראשונה, כל לחיצה נשלחת מיד)</label>
 <div class="keys" id="keys"></div>
-<div class="switch"><input type="checkbox" id="route"><label for="route" style="margin:0;color:#F2EEE6">הפעל ניתוב מהמקלדת של ה-Kronos</label></div>
 
-<h2>בדיקות 1–2</h2>
 <div class="row">
-  <button id="cNormal">דו רגיל</button>
-  <button id="cQuarter" class="acc">דו פחות רבע טון</button>
+  <button id="apply" class="acc">שלח כוונון לצליל הנוכחי</button>
+  <button id="reset">החזר לרגיל</button>
 </div>
-<div class="row">
-  <button id="bendOn" class="acc">הורד הכול ברבע טון</button>
-  <button id="bendOff">החזר לרגיל</button>
-</div>
-
-<label for="range">טווח ה-Pitch Bend של הצליל ב-Kronos (בחצאי טון)</label>
-<select id="range">
-  <option value="1">±1</option>
-  <option value="2" selected>±2</option>
-  <option value="12">±12</option>
-</select>
+<p style="margin-top:12px">אחרי שליחה – מנגנים על ה-Kronos. התווים המסומנים אמורים לרדת ברבע טון.</p>
 
 <div id="log"></div>
 
 <script>
 const N = ['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
-let access = null, out = null, inp = null;
+const SCALE_NO = 15;              // User Octave Scale 15
+const SCALE_TYPE = 11 + SCALE_NO; // its value in the Scale Type list
+let access = null, out = null, inp = null, applied = false;
 const marked = new Set();
-const held = new Map();
 const $ = (id) => document.getElementById(id);
-const log = (s) => { $('log').textContent = s + '\n' + $('log').textContent.slice(0, 3000); };
+const hex = (a) => a.map((b) => b.toString(16).toUpperCase().padStart(2, '0')).join(' ');
+const log = (s) => { $('log').textContent = s + '\n' + $('log').textContent.slice(0, 4000); };
 
-function bendValue(cents) {
-  const range = Number($('range').value) * 100;
-  return Math.max(0, Math.min(16383, Math.round(8192 + (cents / range) * 8192)));
+function param(typ, soc, sub, pid, idx, value) {
+  const v = value & 0x1FFFFF;
+  return [0xF0, 0x42, 0x30, 0x68, 0x43, typ, soc, sub, pid, idx, (v >> 14) & 0x7F, (v >> 7) & 0x7F, v & 0x7F, 0xF7];
 }
-function send(bytes, quiet) { if (!out) return; out.send(bytes); if (!quiet) log('→ ' + bytes.join(', ')); }
-function bend(cents, ch) { const v = bendValue(cents); send([0xE0 | ch, v & 127, v >> 7], true); }
-function note(n, cents) {
-  bend(cents, 0); send([0x90, n, 100]);
-  setTimeout(() => { send([0x80, n, 0]); bend(0, 0); }, 900);
-}
-const NORM = 2, QTR = 1; let wheel = 0;
-function applyBends() { const r = Number($('range').value) * 100; const w = wheel / 8192 * r; bend(w, NORM); bend(w - 50, QTR); }
-function prepareChannels() { applyBends(); }
+function sx(msg, quiet) { if (!out) return; try { out.send(msg); if (!quiet) log('→ ' + hex(msg)); } catch (e) { log('שגיאה: ' + e); } }
 
-function onInput(e) {
-  const d = e.data, st = d[0];
-  if (st >= 0xF0) return;
-  if (!$('route').checked) return;
-  const type = st & 0xF0;
-  if ((type === 0x90 && d[2] > 0)) {
-    const ch = marked.has(d[1] % 12) ? QTR : NORM;
-    held.set(d[1], ch);
-    send([0x90 | ch, d[1], d[2]], true);
-  } else if (type === 0x80 || (type === 0x90 && d[2] === 0)) {
-    const ch = held.has(d[1]) ? held.get(d[1]) : NORM;
-    held.delete(d[1]);
-    send([0x80 | ch, d[1], 0], true);
-  } else if (type === 0xE0) {
-    wheel = ((d[2] << 7) | d[1]) - 8192; applyBends();
-  } else {
-    send([type | NORM, d[1], d[2]].slice(0, d.length), true);
-    send([type | QTR, d[1], d[2]].slice(0, d.length), true);
-  }
+function sendScale() {
+  for (let n = 0; n < 12; n++) sx(param(0x0F, 0, SCALE_NO, 38, n, marked.has(n) ? -50 : 0), n !== 4);
 }
+function pointSoundToScale() {
+  sx(param(0x00, 0, 0, 10, 0, SCALE_TYPE));            // Program: Scale Type
+  sx(param(0x00, 0, 0, 11, 0, 0), true);               // Program: Scale Key = C
+  sx(param(0x10, 0, 0, 1, 0, SCALE_TYPE));             // Combi: Scale Type
+  sx(param(0x10, 0, 0, 3, 0, 0), true);                // Combi: Scale Key = C
+  for (let t = 0; t < 16; t++) sx(param(0x04, t, 0, 28, 0, 0), true); // Timbres: Use Program Scale = Off
+}
+function apply() { sendScale(); pointSoundToScale(); applied = true; log('כוונון נשלח: ' + ([...marked].map((n) => N[n]).join(' ') || 'אין סימונים')); }
+function reset() { marked.clear(); document.querySelectorAll('.keys button').forEach((b) => b.classList.remove('on')); sendScale(); log('הכול חזר ל-0'); }
 
 function buildKeys() {
-  const box = $('keys');
   N.forEach((name, pc) => {
     const b = document.createElement('button');
     b.textContent = name;
-    b.onclick = () => { marked.has(pc) ? marked.delete(pc) : marked.add(pc); b.classList.toggle('on', marked.has(pc)); };
-    box.appendChild(b);
+    b.onclick = () => { marked.has(pc) ? marked.delete(pc) : marked.add(pc); b.classList.toggle('on', marked.has(pc)); if (applied) sendScale(); };
+    $('keys').appendChild(b);
   });
+}
+
+function onInput(e) {
+  const d = Array.from(e.data);
+  if (d[0] === 0xF8 || d[0] === 0xFE) return;
+  if ((d[0] & 0xF0) === 0xC0) { log('← החלפת צליל'); if (applied) setTimeout(pointSoundToScale, 250); return; }
+  if (d[0] === 0xF0) log('← ' + hex(d.slice(0, 16)) + (d.length > 16 ? ' …' : ''));
 }
 
 function fill() {
@@ -116,34 +92,24 @@ function fill() {
   let po = null, pi = null;
   access.outputs.forEach((o) => { so.add(new Option(o.name, o.id)); if (/kronos/i.test(o.name)) po = o.id; });
   access.inputs.forEach((i) => { si.add(new Option(i.name, i.id)); if (/kronos/i.test(i.name)) pi = i.id; });
-  if (po) so.value = po;
-  if (pi) si.value = pi;
+  if (po) so.value = po; if (pi) si.value = pi;
   out = so.value ? access.outputs.get(so.value) : null;
   setInput(si.value);
   $('status').textContent = po ? 'Kronos מחובר ✓' : 'Kronos לא נמצא – בחר ידנית';
-  if (out) prepareChannels();
 }
-function setInput(id) {
-  if (inp) inp.onmidimessage = null;
-  inp = id ? access.inputs.get(id) : null;
-  if (inp) inp.onmidimessage = onInput;
-}
+function setInput(id) { if (inp) inp.onmidimessage = null; inp = id ? access.inputs.get(id) : null; if (inp) inp.onmidimessage = onInput; }
 
-$('out').onchange = () => { out = access.outputs.get($('out').value); prepareChannels(); };
+$('out').onchange = () => { out = access.outputs.get($('out').value); };
 $('inp').onchange = () => setInput($('inp').value);
-$('range').onchange = prepareChannels;
-$('route').onchange = () => { prepareChannels(); log($('route').checked ? 'ניתוב פעיל' : 'ניתוב כבוי'); };
-$('cNormal').onclick = () => note(60, 0);
-$('cQuarter').onclick = () => note(60, -50);
-$('bendOn').onclick = () => bend(-50, 0);
-$('bendOff').onclick = () => bend(0, 0);
+$('apply').onclick = apply;
+$('reset').onclick = reset;
 buildKeys();
 
 if (!navigator.requestMIDIAccess) {
   $('status').textContent = 'הדפדפן לא תומך ב-MIDI – פתח ב-MIDIWeb Browser';
 } else {
-  navigator.requestMIDIAccess({ sysex: false }).then((a) => { access = a; fill(); a.onstatechange = fill; },
-    (err) => { $('status').textContent = 'אין הרשאת MIDI: ' + err; });
+  navigator.requestMIDIAccess({ sysex: true }).then((a) => { access = a; fill(); a.onstatechange = fill; },
+    (err) => { $('status').textContent = 'אין הרשאת SysEx: ' + err; });
 }
 </script>
 </body>
