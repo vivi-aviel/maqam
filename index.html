@@ -2,115 +2,286 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>מקאם · בדיקת Kronos</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#14130F">
+<title>מקאם</title>
 <style>
-  body{margin:0;background:#14130F;color:#F2EEE6;font-family:-apple-system,system-ui,sans-serif;padding:20px}
-  h1{font-size:22px;margin:0 0 4px}
-  p{color:#A39D92;font-size:14px;margin:0 0 12px}
-  label{display:block;font-size:13px;color:#A39D92;margin:14px 0 6px}
-  select,button{font-size:17px;border-radius:12px;font-family:inherit}
-  select{width:100%;padding:12px;background:#1E1C18;color:#F2EEE6;border:1px solid #2E2B25}
-  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
-  button{flex:1;min-width:140px;min-height:56px;border:1px solid #2E2B25;background:#1E1C18;color:#F2EEE6;font-weight:600}
-  button.acc{background:#F2A33A;color:#14130F;border-color:#F2A33A}
-  .keys{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;direction:ltr;margin-top:10px}
-  .keys button{min-width:0;min-height:56px}
-  .keys button.on{background:#F2A33A;color:#14130F;border-color:#F2A33A}
-  #log{margin-top:16px;font:12px ui-monospace,monospace;color:#C9C3B8;background:#0D0C0A;border-radius:12px;padding:10px;height:150px;overflow:auto;direction:ltr;text-align:left;white-space:pre-wrap}
-  #status{font-weight:700}
+  :root{--bg:#14130F;--s:#1E1C18;--line:#2E2B25;--t:#F2EEE6;--m:#A39D92;--m2:#C9C3B8;--acc:#F2A33A;--accFg:#14130F;--wOn:#F6D9AE;--bOn:#6E4A17}
+  body.tr{--acc:#48C2B8;--accFg:#0E1A19;--wOn:#BDE9E4;--bOn:#1F4A46}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--t);font-family:-apple-system,"SF Pro Text","Heebo",system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+  button{font-family:inherit;cursor:pointer;color:var(--t)}
+  .app{height:100%;display:flex;flex-direction:column;gap:10px;padding:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:10px}
+  .brand b{font-size:22px;font-weight:800;letter-spacing:-.5px}
+  .pill{display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;font-size:12px;background:#2A1A18;color:#F4867A;border:0}
+  .pill i{width:7px;height:7px;border-radius:50%;background:#F4867A}
+  .pill.ok{background:#1E2A1F;color:#9FE3A8}.pill.ok i{background:#4ADE80}
+  .tabs{display:flex;padding:3px;border-radius:12px;background:var(--s);border:1px solid var(--line)}
+  .tabs button{height:38px;padding:0 16px;border:0;border-radius:9px;background:transparent;color:var(--m2);font-size:15px;font-weight:500}
+  .tabs button.on{background:var(--acc);color:var(--accFg);font-weight:700}
+  .trans{display:flex;align-items:center;gap:7px;direction:ltr}
+  .sq{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--s);font-size:24px;line-height:1}
+  .tval{width:70px;height:44px;border-radius:12px;background:var(--s);border:1px solid var(--acc);display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .tval b{font-size:22px;line-height:1;color:var(--acc);font-variant-numeric:tabular-nums}
+  .tval small{font-size:9px;color:var(--m);margin-top:2px}
+  .ghost{height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--m2);font-size:13px}
+  .row2{display:flex;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+  .row2::-webkit-scrollbar{display:none}
+  .root{display:flex;align-items:center;gap:2px;height:40px;padding:0 4px 0 10px;border-radius:12px;background:var(--s);border:1px solid var(--line);flex:none}
+  .root span{font-size:12px;color:var(--m);padding-left:4px}
+  .root button{width:30px;height:34px;border:0;background:transparent;color:var(--m2);font-size:18px}
+  .root b{direction:ltr;font-size:17px;min-width:28px;text-align:center}
+  .chip{flex:none;height:40px;padding:0 13px;border-radius:999px;font-size:15px;font-weight:600;border:1px solid var(--line);background:var(--s);display:flex;align-items:center;gap:8px}
+  .chip.on{background:var(--acc);border-color:var(--acc);color:var(--accFg)}
+  .chip .x{font-size:13px;opacity:.7;padding:4px}
+  .empty{color:var(--m);font-size:14px;padding:0 6px;white-space:nowrap}
+  .kb{position:relative;flex:1;min-height:120px;display:flex;gap:6px;direction:ltr}
+  .w{position:relative;flex:1;border:0;border-radius:4px 4px 12px 12px;background:#EDE8DE;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;padding-bottom:12px}
+  .w.on{background:var(--wOn)}
+  .w .n{font-size:15px;font-weight:700;color:#3A362F}
+  .b{position:absolute;top:0;width:8.2%;height:60%;border:0;border-radius:3px 3px 10px 10px;background:#26231E;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;padding-bottom:8px;box-shadow:0 4px 10px rgba(0,0,0,.45);z-index:2}
+  .b.on{background:var(--bOn)}
+  .b .n{font-size:12px;font-weight:600;color:var(--m2)}
+  .c{font-size:13px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--acc);color:var(--accFg);font-variant-numeric:tabular-nums}
+  .b .c{font-size:11px;padding:2px 6px}
+  .bot{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px}
+  .hint{font-size:13px;color:var(--m);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .hint b{color:var(--t);font-weight:600}
+  .acts{display:flex;gap:8px;flex:none}
+  .acts button{height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--s);font-size:13px}
+  .acts .rest{border-color:var(--acc);color:var(--acc);background:transparent;font-weight:700}
+  .acts .pan{border-color:#7F2A22;color:#F4867A;background:transparent;font-weight:700}
+  .hide{display:none!important}
+  .sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:9;padding:16px}
+  .card{width:min(440px,100%);background:var(--s);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px}
+  .card h3{margin:0;font-size:18px}
+  .card label{font-size:13px;color:var(--m)}
+  .card input,.card select{width:100%;font-size:17px;padding:12px;border-radius:10px;background:var(--bg);color:var(--t);border:1px solid var(--line);font-family:inherit}
+  .card .btns{display:flex;gap:10px}
+  .card .btns button{flex:1;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:15px;font-weight:600}
+  .card .btns .pri{background:var(--acc);border-color:var(--acc);color:var(--accFg)}
+  .gear{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--s);display:flex;align-items:center;justify-content:center}
+  @media (orientation:portrait){ .kb{min-height:42vh} .top{justify-content:center} }
 </style>
 </head>
 <body>
-<h1>בדיקה 4 – כוונון ישיר של ה-Kronos</h1>
-<p>סטטוס: <span id="status">מחפש MIDI…</span></p>
+<div class="app">
+  <div class="top">
+    <div class="brand">
+      <b>מקאם</b>
+      <button class="pill" id="status"><i></i><span>מחפש Kronos…</span></button>
+    </div>
+    <div class="tabs" id="tabs">
+      <button data-tab="ar" class="on">ערבי</button>
+      <button data-tab="tr">תורכי</button>
+      <button data-tab="my">שלי</button>
+    </div>
+    <div class="trans">
+      <button class="sq" id="tMinus" aria-label="טרנספוז למטה">−</button>
+      <div class="tval"><b id="tVal">0</b><small>TRANSPOSE</small></div>
+      <button class="sq" id="tPlus" aria-label="טרנספוז למעלה">+</button>
+      <button class="ghost" id="tReset">איפוס</button>
+      <button class="gear" id="gear" aria-label="הגדרות"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C9C3B8" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    </div>
+  </div>
 
-<label for="out">Output</label>
-<select id="out"></select>
-<label for="inp">Input</label>
-<select id="inp"></select>
+  <div class="row2">
+    <div class="root">
+      <span>טוניקה</span>
+      <button id="rNext" aria-label="טוניקה הבאה">‹</button>
+      <b id="rVal">C</b>
+      <button id="rPrev" aria-label="טוניקה קודמת">›</button>
+    </div>
+    <div id="chips" style="display:flex;gap:8px"></div>
+  </div>
 
-<label>מסמנים תווים (אחרי השליחה הראשונה, כל לחיצה נשלחת מיד)</label>
-<div class="keys" id="keys"></div>
+  <div class="kb" id="kb"></div>
 
-<div class="row">
-  <button id="apply" class="acc">שלח כוונון לצליל הנוכחי</button>
-  <button id="reset">החזר לרגיל</button>
+  <div class="bot">
+    <div class="hint">לחיצה על תו מוסיפה או מבטלת · <b id="marks" dir="ltr"></b></div>
+    <div class="acts">
+      <button class="rest hide" id="restore">שחזר מקאם</button>
+      <button id="clear">נקה סימונים</button>
+      <button id="save">שמור כמקאם שלי</button>
+      <button class="pan" id="panic">השתק הכול</button>
+    </div>
+  </div>
 </div>
-<p style="margin-top:12px">אחרי שליחה – מנגנים על ה-Kronos. התווים המסומנים אמורים לרדת ברבע טון.</p>
 
-<div id="log"></div>
+<div class="sheet hide" id="saveSheet">
+  <div class="card">
+    <h3>שמירה כמקאם שלי</h3>
+    <label for="saveName">שם</label>
+    <input id="saveName" maxlength="30" placeholder="למשל: ביאתי שלי">
+    <div class="btns"><button id="saveCancel">ביטול</button><button class="pri" id="saveOk">שמור</button></div>
+  </div>
+</div>
+
+<div class="sheet hide" id="setSheet">
+  <div class="card">
+    <h3>הגדרות</h3>
+    <label for="outSel">שליחה אל (Output)</label>
+    <select id="outSel"></select>
+    <label for="inSel">קבלה מ (Input)</label>
+    <select id="inSel"></select>
+    <div class="btns"><button id="resend">שלח כוונון שוב</button><button class="pri" id="setClose">סגור</button></div>
+  </div>
+</div>
 
 <script>
 const N = ['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
-const SCALE_NO = 15;              // User Octave Scale 15
-const SCALE_TYPE = 11 + SCALE_NO; // its value in the Scale Type list
-let access = null, out = null, inp = null, applied = false;
-const marked = new Set();
-const $ = (id) => document.getElementById(id);
-const hex = (a) => a.map((b) => b.toString(16).toUpperCase().padStart(2, '0')).join(' ');
-const log = (s) => { $('log').textContent = s + '\n' + $('log').textContent.slice(0, 4000); };
+const AR = [
+  { id: 'rast', name: 'ראסט', m: { 4: -50, 11: -50 } },
+  { id: 'bayati', name: 'ביאתי', m: { 2: -50 } },
+  { id: 'saba', name: 'סבא', m: { 2: -50 } },
+  { id: 'hijaz', name: "חיג'אז", m: {} },
+  { id: 'nahawand', name: 'נהוונד', m: {} },
+  { id: 'ajam', name: "עג'ם", m: {} },
+  { id: 'kurd', name: 'כורד', m: {} }
+];
+const TR = [
+  { id: 'rast', name: 'ראסט', m: { 4: -14, 11: -14 } },
+  { id: 'ussak', name: 'עושאק', m: { 2: -19 } },
+  { id: 'hicaz', name: "חיג'אז", m: { 1: 13, 4: -15 } },
+  { id: 'saba', name: 'סבא', m: { 2: -19 } },
+  { id: 'karcigar', name: "קרג'יגר", m: { 2: -19 } },
+  { id: 'nihavend', name: 'ניהוונד', m: {} }
+];
+const MANUAL = { ar: -50, tr: -23, my: -50 };
+const SCALE_NO = 15, SCALE_TYPE = 11 + SCALE_NO;
 
+const blank = () => ({ maqam: 'free', marks: {}, edited: false });
+let S = { tab: 'ar', root: 0, t: 0, ar: blank(), tr: blank(), my: blank(), mine: [] };
+try { const saved = JSON.parse(localStorage.getItem('maqam-state') || 'null'); if (saved) S = Object.assign(S, saved); } catch (e) {}
+const persist = () => { try { localStorage.setItem('maqam-state', JSON.stringify(S)); } catch (e) {} };
+
+const $ = (id) => document.getElementById(id);
+const cur = () => S[S.tab];
+const off = () => (((S.root + S.t) % 12) + 12) % 12;
+const rel = (pc) => (((pc - off()) % 12) + 12) % 12;
+const presets = () => (S.tab === 'ar' ? AR : S.tab === 'tr' ? TR : S.mine);
+const fmt = (v) => (v > 0 ? '+' + v : '−' + Math.abs(v));
+
+/* ---------- MIDI ---------- */
+let access = null, out = null, inp = null, sendTimer = null;
 function param(typ, soc, sub, pid, idx, value) {
   const v = value & 0x1FFFFF;
   return [0xF0, 0x42, 0x30, 0x68, 0x43, typ, soc, sub, pid, idx, (v >> 14) & 0x7F, (v >> 7) & 0x7F, v & 0x7F, 0xF7];
 }
-function sx(msg, quiet) { if (!out) return; try { out.send(msg); if (!quiet) log('→ ' + hex(msg)); } catch (e) { log('שגיאה: ' + e); } }
-
+const tx = (m) => { if (out) try { out.send(m); } catch (e) {} };
 function sendScale() {
-  for (let n = 0; n < 12; n++) sx(param(0x0F, 0, SCALE_NO, 38, n, marked.has(n) ? -50 : 0), n !== 4);
+  const marks = cur().marks;
+  for (let pc = 0; pc < 12; pc++) { const v = marks[rel(pc)]; tx(param(0x0F, 0, SCALE_NO, 38, pc, v === undefined ? 0 : v)); }
 }
-function pointSoundToScale() {
-  sx(param(0x00, 0, 0, 10, 0, SCALE_TYPE));            // Program: Scale Type
-  sx(param(0x00, 0, 0, 11, 0, 0), true);               // Program: Scale Key = C
-  sx(param(0x10, 0, 0, 1, 0, SCALE_TYPE));             // Combi: Scale Type
-  sx(param(0x10, 0, 0, 3, 0, 0), true);                // Combi: Scale Key = C
-  for (let t = 0; t < 16; t++) sx(param(0x04, t, 0, 28, 0, 0), true); // Timbres: Use Program Scale = Off
+function pointSound() {
+  tx(param(0x00, 0, 0, 10, 0, SCALE_TYPE)); tx(param(0x00, 0, 0, 11, 0, 0));
+  tx(param(0x10, 0, 0, 1, 0, SCALE_TYPE)); tx(param(0x10, 0, 0, 3, 0, 0));
+  for (let t = 0; t < 16; t++) tx(param(0x04, t, 0, 28, 0, 0));
 }
-function apply() { sendScale(); pointSoundToScale(); applied = true; log('כוונון נשלח: ' + ([...marked].map((n) => N[n]).join(' ') || 'אין סימונים')); }
-function reset() { marked.clear(); document.querySelectorAll('.keys button').forEach((b) => b.classList.remove('on')); sendScale(); log('הכול חזר ל-0'); }
-
-function buildKeys() {
-  N.forEach((name, pc) => {
-    const b = document.createElement('button');
-    b.textContent = name;
-    b.onclick = () => { marked.has(pc) ? marked.delete(pc) : marked.add(pc); b.classList.toggle('on', marked.has(pc)); if (applied) sendScale(); };
-    $('keys').appendChild(b);
-  });
-}
+const sendTranspose = () => tx(param(0x0F, 0, 0, 1, 0, S.t));
+function sendAll() { sendTranspose(); sendScale(); pointSound(); }
+function queueScale() { clearTimeout(sendTimer); sendTimer = setTimeout(sendScale, 15); }
 
 function onInput(e) {
-  const d = Array.from(e.data);
-  if (d[0] === 0xF8 || d[0] === 0xFE) return;
-  if ((d[0] & 0xF0) === 0xC0) { log('← החלפת צליל'); if (applied) setTimeout(pointSoundToScale, 250); return; }
-  if (d[0] === 0xF0) log('← ' + hex(d.slice(0, 16)) + (d.length > 16 ? ' …' : ''));
+  const d = e.data;
+  if ((d[0] & 0xF0) === 0xC0) setTimeout(pointSound, 250);
 }
-
-function fill() {
-  const so = $('out'), si = $('inp');
-  so.innerHTML = ''; si.innerHTML = '';
+function fillPorts() {
+  const so = $('outSel'), si = $('inSel'); so.innerHTML = ''; si.innerHTML = '';
   let po = null, pi = null;
   access.outputs.forEach((o) => { so.add(new Option(o.name, o.id)); if (/kronos/i.test(o.name)) po = o.id; });
   access.inputs.forEach((i) => { si.add(new Option(i.name, i.id)); if (/kronos/i.test(i.name)) pi = i.id; });
   if (po) so.value = po; if (pi) si.value = pi;
+  const had = !!out;
   out = so.value ? access.outputs.get(so.value) : null;
   setInput(si.value);
-  $('status').textContent = po ? 'Kronos מחובר ✓' : 'Kronos לא נמצא – בחר ידנית';
+  setStatus(!!po);
+  if (out && !had) sendAll();
 }
 function setInput(id) { if (inp) inp.onmidimessage = null; inp = id ? access.inputs.get(id) : null; if (inp) inp.onmidimessage = onInput; }
+function setStatus(ok) { const s = $('status'); s.classList.toggle('ok', ok); s.querySelector('span').textContent = ok ? 'Kronos · USB' : 'Kronos לא מחובר'; }
 
-$('out').onchange = () => { out = access.outputs.get($('out').value); };
-$('inp').onchange = () => setInput($('inp').value);
-$('apply').onclick = apply;
-$('reset').onclick = reset;
-buildKeys();
-
-if (!navigator.requestMIDIAccess) {
-  $('status').textContent = 'הדפדפן לא תומך ב-MIDI – פתח ב-MIDIWeb Browser';
-} else {
-  navigator.requestMIDIAccess({ sysex: true }).then((a) => { access = a; fill(); a.onstatechange = fill; },
-    (err) => { $('status').textContent = 'אין הרשאת SysEx: ' + err; });
+/* ---------- UI ---------- */
+function buildKeyboard() {
+  const kb = $('kb');
+  const W = [0, 2, 4, 5, 7, 9, 11], B = [[1, 0], [3, 1], [6, 3], [8, 4], [10, 5]];
+  W.forEach((pc) => { const b = document.createElement('button'); b.className = 'w'; b.dataset.pc = pc; kb.appendChild(b); });
+  B.forEach(([pc, slot]) => { const b = document.createElement('button'); b.className = 'b'; b.dataset.pc = pc; b.style.left = `calc(${((slot + 1) / 7) * 100}% - 4.1%)`; kb.appendChild(b); });
+  kb.addEventListener('click', (e) => { const k = e.target.closest('[data-pc]'); if (k) toggle(Number(k.dataset.pc)); });
 }
+function toggle(pc) {
+  const c = cur(), r = rel(pc);
+  if (c.marks[r] !== undefined) delete c.marks[r];
+  else {
+    const p = presets().find((x) => x.id === c.maqam);
+    c.marks[r] = p && p.m[r] !== undefined ? p.m[r] : MANUAL[S.tab];
+  }
+  c.edited = c.maqam !== 'free';
+  persist(); render(); queueScale();
+}
+function pick(p) {
+  const c = cur();
+  if (!p) { c.maqam = 'free'; c.edited = false; }
+  else { c.maqam = p.id; c.marks = Object.assign({}, p.m); c.edited = false; if (S.tab === 'my' && p.root !== undefined) S.root = p.root; }
+  persist(); render(); sendScale();
+}
+function render() {
+  document.body.classList.toggle('tr', S.tab === 'tr');
+  document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === S.tab));
+  $('tVal').textContent = S.t > 0 ? '+' + S.t : S.t < 0 ? '−' + Math.abs(S.t) : '0';
+  $('rVal').textContent = N[S.root];
+  const c = cur(), chips = $('chips'); chips.innerHTML = '';
+  const mk = (label, on, fn, del) => {
+    const b = document.createElement('button'); b.className = 'chip' + (on ? ' on' : ''); b.textContent = label; b.onclick = fn;
+    if (del) { const x = document.createElement('span'); x.className = 'x'; x.textContent = '✕'; x.setAttribute('aria-label', 'מחק'); x.onclick = (e) => { e.stopPropagation(); del(); }; b.appendChild(x); }
+    chips.appendChild(b);
+  };
+  mk('חופשי', c.maqam === 'free', () => pick(null));
+  presets().forEach((p) => mk(p.name + (c.maqam === p.id && c.edited ? '*' : ''), c.maqam === p.id, () => pick(p),
+    S.tab === 'my' ? () => { S.mine = S.mine.filter((x) => x.id !== p.id); if (c.maqam === p.id) c.maqam = 'free'; persist(); render(); } : null));
+  if (S.tab === 'my' && !S.mine.length) { const e = document.createElement('span'); e.className = 'empty'; e.textContent = 'עוד אין מקאמים שמורים'; chips.appendChild(e); }
+  const list = [];
+  document.querySelectorAll('#kb [data-pc]').forEach((k) => {
+    const pc = Number(k.dataset.pc), v = c.marks[rel(pc)], on = v !== undefined;
+    k.classList.toggle('on', on);
+    k.innerHTML = (on ? `<span class="c">${fmt(v)}</span>` : '') + `<span class="n">${N[pc]}</span>`;
+    k.setAttribute('aria-label', N[pc] + (on ? ' ' + fmt(v) : ''));
+  });
+  for (let pc = 0; pc < 12; pc++) { const v = c.marks[rel(pc)]; if (v !== undefined) list.push(N[pc] + ' ' + fmt(v)); }
+  $('marks').textContent = list.length ? list.join(' · ') : 'אין תווים מסומנים';
+  $('restore').classList.toggle('hide', !c.edited);
+}
+
+$('tabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; S.tab = b.dataset.tab; persist(); render(); sendScale(); };
+$('tMinus').onclick = () => { S.t = Math.max(-12, S.t - 1); persist(); render(); sendTranspose(); sendScale(); };
+$('tPlus').onclick = () => { S.t = Math.min(12, S.t + 1); persist(); render(); sendTranspose(); sendScale(); };
+$('tReset').onclick = () => { S.t = 0; persist(); render(); sendTranspose(); sendScale(); };
+$('rNext').onclick = () => { S.root = (S.root + 1) % 12; persist(); render(); sendScale(); };
+$('rPrev').onclick = () => { S.root = (S.root + 11) % 12; persist(); render(); sendScale(); };
+$('restore').onclick = () => { const c = cur(), p = presets().find((x) => x.id === c.maqam); if (p) pick(p); };
+$('clear').onclick = () => { const c = cur(); c.marks = {}; c.maqam = 'free'; c.edited = false; persist(); render(); sendScale(); };
+$('panic').onclick = () => { for (let ch = 0; ch < 16; ch++) { tx([0xB0 | ch, 123, 0]); tx([0xB0 | ch, 120, 0]); } };
+$('save').onclick = () => { $('saveName').value = ''; $('saveSheet').classList.remove('hide'); setTimeout(() => $('saveName').focus(), 50); };
+$('saveCancel').onclick = () => $('saveSheet').classList.add('hide');
+$('saveOk').onclick = () => {
+  const name = $('saveName').value.trim() || 'מקאם ' + (S.mine.length + 1);
+  const item = { id: 'm' + Date.now(), name, m: Object.assign({}, cur().marks), root: S.root };
+  S.mine.push(item); S.tab = 'my'; S.my = { maqam: item.id, marks: Object.assign({}, item.m), edited: false };
+  $('saveSheet').classList.add('hide'); persist(); render(); sendScale();
+};
+$('gear').onclick = $('status').onclick = () => $('setSheet').classList.remove('hide');
+$('setClose').onclick = () => $('setSheet').classList.add('hide');
+$('resend').onclick = () => sendAll();
+$('outSel').onchange = () => { out = access.outputs.get($('outSel').value); sendAll(); };
+$('inSel').onchange = () => setInput($('inSel').value);
+
+buildKeyboard(); render();
+if (navigator.requestMIDIAccess) {
+  navigator.requestMIDIAccess({ sysex: true }).then((a) => { access = a; fillPorts(); a.onstatechange = fillPorts; }, () => setStatus(false));
+} else { setStatus(false); $('status').querySelector('span').textContent = 'פתח ב-MIDIWeb Browser'; }
 </script>
 </body>
 </html>
