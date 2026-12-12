@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>מקאם · בדיקת Kronos</title>
+<style>
+  body{margin:0;background:#14130F;color:#F2EEE6;font-family:-apple-system,system-ui,sans-serif;padding:20px}
+  h1{font-size:22px;margin:0 0 4px}
+  p{color:#A39D92;font-size:14px;margin:0 0 16px}
+  label{display:block;font-size:13px;color:#A39D92;margin:14px 0 6px}
+  select,button{font-size:17px;border-radius:12px;font-family:inherit}
+  select{width:100%;padding:12px;background:#1E1C18;color:#F2EEE6;border:1px solid #2E2B25}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+  button{flex:1;min-width:140px;min-height:52px;border:1px solid #2E2B25;background:#1E1C18;color:#F2EEE6;font-weight:600}
+  button.acc{background:#F2A33A;color:#14130F;border-color:#F2A33A}
+  #log{margin-top:16px;font:13px ui-monospace,monospace;color:#C9C3B8;background:#0D0C0A;border-radius:12px;padding:10px;height:140px;overflow:auto;direction:ltr;text-align:left}
+  #status{font-weight:700}
+</style>
+</head>
+<body>
+<h1>בדיקת רבע טון ל-Kronos</h1>
+<p>סטטוס: <span id="status">מחפש MIDI…</span></p>
+
+<label for="out">לאן לשלוח (Output)</label>
+<select id="out"></select>
+
+<label>בדיקה 1 – תו מהאייפון</label>
+<div class="row">
+  <button id="cNormal">דו רגיל</button>
+  <button id="cQuarter" class="acc">דו פחות רבע טון</button>
+</div>
+
+<label>בדיקה 2 – מנגנים על המקלדת של ה-Kronos</label>
+<div class="row">
+  <button id="bendOn" class="acc">הורד הכול ברבע טון</button>
+  <button id="bendOff">החזר לרגיל</button>
+</div>
+
+<label>טווח ה-Pitch Bend של הצליל ב-Kronos (בחצאי טון)</label>
+<select id="range">
+  <option value="1">±1</option>
+  <option value="2" selected>±2</option>
+  <option value="12">±12</option>
+</select>
+
+<div id="log"></div>
+
+<script>
+let access = null, out = null;
+const $ = (id) => document.getElementById(id);
+const log = (s) => { $('log').textContent = s + '\n' + $('log').textContent; };
+
+function bendValue(cents) {
+  const range = Number($('range').value) * 100;
+  return Math.max(0, Math.min(16383, Math.round(8192 + (cents / range) * 8192)));
+}
+function send(bytes) {
+  if (!out) { log('אין Output נבחר'); return; }
+  out.send(bytes); log('→ ' + bytes.join(', '));
+}
+function bend(cents, ch = 0) { const v = bendValue(cents); send([0xE0 | ch, v & 127, v >> 7]); }
+function note(n, cents) {
+  bend(cents);
+  send([0x90, n, 100]);
+  setTimeout(() => { send([0x80, n, 0]); bend(0); }, 900);
+}
+
+function fillOutputs() {
+  const sel = $('out'); sel.innerHTML = '';
+  let pick = null;
+  access.outputs.forEach((o) => {
+    const opt = document.createElement('option');
+    opt.value = o.id; opt.textContent = o.name; sel.appendChild(opt);
+    if (/kronos/i.test(o.name)) pick = o.id;
+  });
+  if (!sel.options.length) { $('status').textContent = 'לא נמצא אף מכשיר'; out = null; return; }
+  if (pick) sel.value = pick;
+  out = access.outputs.get(sel.value);
+  $('status').textContent = pick ? 'Kronos מחובר ✓' : 'Kronos לא נמצא – בחר ידנית';
+}
+
+$('out').onchange = () => { out = access.outputs.get($('out').value); log('נבחר: ' + out.name); };
+$('cNormal').onclick = () => note(60, 0);
+$('cQuarter').onclick = () => note(60, -50);
+$('bendOn').onclick = () => bend(-50);
+$('bendOff').onclick = () => bend(0);
+
+if (!navigator.requestMIDIAccess) {
+  $('status').textContent = 'הדפדפן לא תומך ב-MIDI – פתח ב-MIDIWeb Browser';
+} else {
+  navigator.requestMIDIAccess({ sysex: false }).then((a) => {
+    access = a; fillOutputs();
+    a.onstatechange = fillOutputs;
+    a.inputs.forEach((i) => { i.onmidimessage = (e) => log('← ' + i.name + ': ' + Array.from(e.data).join(', ')); });
+  }, (err) => { $('status').textContent = 'אין הרשאת MIDI: ' + err; });
+}
+</script>
+</body>
+</html>
