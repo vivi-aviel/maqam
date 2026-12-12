@@ -134,22 +134,22 @@
 <script>
 const N = ['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
 const AR = [
-  { id: 'rast', name: 'ראסט', m: { 4: -50, 11: -50 } },
-  { id: 'bayati', name: 'ביאתי', m: { 2: -50 } },
-  { id: 'saba', name: 'סבא', m: { 2: -50 } },
-  { id: 'husseini', name: 'חוסייני', m: { 2: -50, 9: -50 } },
-  { id: 'suznak', name: 'סוזנאכ', m: { 4: -50 } },
+  { id: 'rast', name: 'ראסט', m: { 4: -50, 11: -50 }, root: 0 },
+  { id: 'bayati', name: 'ביאתי', m: { 2: -50 }, root: 2 },
+  { id: 'saba', name: 'סבא', m: { 2: -50 }, root: 2 },
+  { id: 'husseini', name: 'חוסייני', m: { 2: -50, 9: -50 }, root: 2 },
+  { id: 'suznak', name: 'סוזנאכ', m: { 4: -50 }, root: 0 },
   { id: 'sikah', name: 'סיקא', m: { 0: -50, 7: -50 }, root: 4 },
   { id: 'huzam', name: 'הוזאם', m: { 0: -50 }, root: 4 },
   { id: 'iraq', name: 'עיראק', m: { 0: -50, 5: -50 }, root: 11 },
   { id: 'rahat', name: 'ראחת אל-ארואח', m: { 0: -50 }, root: 11 }
 ];
 const TR = [
-  { id: 'rast', name: 'ראסט', m: { 4: -14, 11: -14 } },
-  { id: 'ussak', name: 'עושאק', m: { 2: -19 } },
-  { id: 'hicaz', name: "חיג'אז", m: { 1: 13, 4: -15 } },
-  { id: 'saba', name: 'סבא', m: { 2: -19 } },
-  { id: 'karcigar', name: "קרג'יגר", m: { 2: -19 } },
+  { id: 'rast', name: 'ראסט', m: { 4: -14, 11: -14 }, root: 7 },
+  { id: 'ussak', name: 'עושאק', m: { 2: -19 }, root: 2 },
+  { id: 'hicaz', name: "חיג'אז", m: { 1: 13, 4: -15 }, root: 2 },
+  { id: 'saba', name: 'סבא', m: { 2: -19 }, root: 2 },
+  { id: 'karcigar', name: "קרג'יגר", m: { 2: -19 }, root: 2 },
   { id: 'segah', name: 'סגאה', m: { 0: -15, 7: -15 }, root: 4 },
   { id: 'huzzam', name: 'הוזאם', m: { 0: -15 }, root: 4 }
 ];
