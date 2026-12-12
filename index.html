@@ -122,7 +122,7 @@
 
 <div class="sheet hide" id="setSheet">
   <div class="card">
-    <h3>הגדרות · גרסה 7</h3>
+    <h3>הגדרות · גרסה 8</h3>
     <label for="outSel">שליחה אל (Output)</label>
     <select id="outSel"></select>
     <label for="inSel">קבלה מ (Input)</label>
@@ -137,10 +137,12 @@ const AR = [
   { id: 'rast', name: 'ראסט', m: { 4: -50, 11: -50 } },
   { id: 'bayati', name: 'ביאתי', m: { 2: -50 } },
   { id: 'saba', name: 'סבא', m: { 2: -50 } },
-  { id: 'hijaz', name: "חיג'אז", m: {} },
-  { id: 'nahawand', name: 'נהוונד', m: {} },
-  { id: 'ajam', name: "עג'ם", m: {} },
-  { id: 'kurd', name: 'כורד', m: {} }
+  { id: 'husseini', name: 'חוסייני', m: { 2: -50, 9: -50 } },
+  { id: 'suznak', name: 'סוזנאכ', m: { 4: -50 } },
+  { id: 'sikah', name: 'סיקא', m: { 0: -50, 7: -50 }, root: 4 },
+  { id: 'huzam', name: 'הוזאם', m: { 0: -50 }, root: 4 },
+  { id: 'iraq', name: 'עיראק', m: { 0: -50, 5: -50 }, root: 11 },
+  { id: 'rahat', name: 'ראחת אל-ארואח', m: { 0: -50 }, root: 11 }
 ];
 const TR = [
   { id: 'rast', name: 'ראסט', m: { 4: -14, 11: -14 } },
@@ -148,7 +150,8 @@ const TR = [
   { id: 'hicaz', name: "חיג'אז", m: { 1: 13, 4: -15 } },
   { id: 'saba', name: 'סבא', m: { 2: -19 } },
   { id: 'karcigar', name: "קרג'יגר", m: { 2: -19 } },
-  { id: 'nihavend', name: 'ניהוונד', m: {} }
+  { id: 'segah', name: 'סגאה', m: { 0: -15, 7: -15 }, root: 4 },
+  { id: 'huzzam', name: 'הוזאם', m: { 0: -15 }, root: 4 }
 ];
 const MANUAL = { ar: -50, tr: -23, my: -50 };
 const SCALE_NO = 15, SCALE_TYPE = 11 + SCALE_NO;
@@ -226,7 +229,7 @@ function toggle(pc) {
 function pick(p) {
   const c = cur();
   if (!p) { c.maqam = 'free'; c.edited = false; }
-  else { c.maqam = p.id; c.marks = Object.assign({}, p.m); c.edited = false; if (S.tab === 'my' && p.root !== undefined) S.root = p.root; }
+  else { c.maqam = p.id; c.marks = Object.assign({}, p.m); c.edited = false; if (p.root !== undefined) S.root = p.root; }
   persist(); render(); sendScale();
 }
 function render() {
