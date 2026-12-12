@@ -34,7 +34,7 @@
 <select id="inp"></select>
 
 <h2>בדיקה 3 – רק התווים שמסומנים יורדים</h2>
-<p>מסמנים תווים, מדליקים ניתוב, ומנגנים על ה-Kronos. תווים מסומנים נשלחים לערוץ 2 (נמוך ברבע טון), השאר לערוץ 1.</p>
+<p>מסמנים תווים, מדליקים ניתוב, ומנגנים על ה-Kronos. תווים מסומנים נשלחים לערוץ 2 (נמוך ברבע טון), השאר לערוץ 3.</p>
 <div class="keys" id="keys"></div>
 <div class="switch"><input type="checkbox" id="route"><label for="route" style="margin:0;color:#F2EEE6">הפעל ניתוב מהמקלדת של ה-Kronos</label></div>
 
@@ -70,12 +70,14 @@ function bendValue(cents) {
   return Math.max(0, Math.min(16383, Math.round(8192 + (cents / range) * 8192)));
 }
 function send(bytes, quiet) { if (!out) return; out.send(bytes); if (!quiet) log('→ ' + bytes.join(', ')); }
-function bend(cents, ch) { const v = bendValue(cents); send([0xE0 | ch, v & 127, v >> 7]); }
+function bend(cents, ch) { const v = bendValue(cents); send([0xE0 | ch, v & 127, v >> 7], true); }
 function note(n, cents) {
   bend(cents, 0); send([0x90, n, 100]);
   setTimeout(() => { send([0x80, n, 0]); bend(0, 0); }, 900);
 }
-function prepareChannels() { bend(0, 0); bend(-50, 1); }
+const NORM = 2, QTR = 1; let wheel = 0;
+function applyBends() { const r = Number($('range').value) * 100; const w = wheel / 8192 * r; bend(w, NORM); bend(w - 50, QTR); }
+function prepareChannels() { applyBends(); }
 
 function onInput(e) {
   const d = e.data, st = d[0];
@@ -83,18 +85,18 @@ function onInput(e) {
   if (!$('route').checked) return;
   const type = st & 0xF0;
   if ((type === 0x90 && d[2] > 0)) {
-    const ch = marked.has(d[1] % 12) ? 1 : 0;
+    const ch = marked.has(d[1] % 12) ? QTR : NORM;
     held.set(d[1], ch);
     send([0x90 | ch, d[1], d[2]], true);
   } else if (type === 0x80 || (type === 0x90 && d[2] === 0)) {
-    const ch = held.has(d[1]) ? held.get(d[1]) : 0;
+    const ch = held.has(d[1]) ? held.get(d[1]) : NORM;
     held.delete(d[1]);
     send([0x80 | ch, d[1], 0], true);
   } else if (type === 0xE0) {
-    send([0xE0, d[1], d[2]], true);
+    wheel = ((d[2] << 7) | d[1]) - 8192; applyBends();
   } else {
-    send([type | 0, d[1], d[2]].slice(0, d.length), true);
-    send([type | 1, d[1], d[2]].slice(0, d.length), true);
+    send([type | NORM, d[1], d[2]].slice(0, d.length), true);
+    send([type | QTR, d[1], d[2]].slice(0, d.length), true);
   }
 }
 
