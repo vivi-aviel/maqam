@@ -177,6 +177,7 @@ function sendScale() {
   for (let pc = 0; pc < 12; pc++) { const v = marks[rel(pc)]; tx(param(0x0F, 0, SCALE_NO, 38, pc, v === undefined ? 0 : v)); }
 }
 function pointSound() {
+  tx(param(0x0F, 0, 0, 109, 0, 1)); // Global: Osc/Timbre/Track Transpose -> Transposes Scale
   tx(param(0x00, 0, 0, 10, 0, SCALE_TYPE)); tx(param(0x00, 0, 0, 11, 0, 0));
   tx(param(0x10, 0, 0, 1, 0, SCALE_TYPE)); tx(param(0x10, 0, 0, 3, 0, 0));
   for (let t = 0; t < 16; t++) tx(param(0x04, t, 0, 28, 0, 0));
