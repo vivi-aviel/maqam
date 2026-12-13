@@ -28,6 +28,12 @@ final class AudioListener: NSObject, WKScriptMessageHandler {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playAndRecord, mode: .measurement, options: [.mixWithOthers, .defaultToSpeaker])
             try session.setActive(true)
+            // When the Kronos (USB) is plugged in, iOS may switch the input to it. Always use the iPhone's own mic.
+            if let mic = session.availableInputs?.first(where: { $0.portType == .builtInMic }) {
+                try? session.setPreferredInput(mic)
+            }
+            let inName = session.currentRoute.inputs.first?.portName ?? "?"
+            js("window.__micInfo && window.__micInfo(" + jsString(inName) + ")")
             let input = engine.inputNode
             let format = input.outputFormat(forBus: 0)
             let rate = format.sampleRate
@@ -55,6 +61,12 @@ final class AudioListener: NSObject, WKScriptMessageHandler {
         engine.stop()
         running = false
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    private func jsString(_ v: String) -> String {
+        let data = try? JSONSerialization.data(withJSONObject: [v])
+        let arr = data.flatMap { String(data: $0, encoding: .utf8) } ?? "[\"\"]"
+        return String(arr.dropFirst().dropLast())
     }
 
     private func js(_ code: String) {

@@ -160,7 +160,7 @@
 
 <div class="sheet hide" id="setSheet">
   <div class="card">
-    <h3>הגדרות · גרסה 17</h3>
+    <h3>הגדרות · גרסה 18</h3>
     <label for="outSel">שליחה אל (Output)</label>
     <select id="outSel"></select>
     <label for="inSel">קבלה מ (Input)</label>
@@ -376,6 +376,8 @@ function onPitch(hz, clarity) {
   }
 }
 window.__pitch = onPitch;
+let micName = '';
+window.__micInfo = (n) => { micName = n || ''; if (listening && voiced < 5) $('aStatus').textContent = 'מקשיב דרך: ' + micName; };
 window.__micError = (msg) => { stopListening(msg || 'המיקרופון לא זמין'); };
 
 function yin(x, sr) {
@@ -393,7 +395,18 @@ function yin(x, sr) {
   return { hz: sr / tt, clarity: 1 - c[f] };
 }
 async function startWebMic() {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  const base = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+  let stream = await navigator.mediaDevices.getUserMedia({ audio: base });
+  try {
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput');
+    const used = stream.getAudioTracks()[0].label || '';
+    const builtIn = devs.find((d) => d.label && !/usb|kronos|korg/i.test(d.label));
+    if (/usb|kronos|korg/i.test(used) && builtIn) {
+      stream.getTracks().forEach((t) => t.stop());
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { ...base, deviceId: { exact: builtIn.deviceId } } });
+    }
+    window.__micInfo(stream.getAudioTracks()[0].label);
+  } catch (e) {}
   const ctx = new (window.AudioContext || window.webkitAudioContext)();
   const an = ctx.createAnalyser(); an.fftSize = 2048; ctx.createMediaStreamSource(stream).connect(an);
   const buf = new Float32Array(2048);
@@ -404,7 +417,11 @@ function stopWebMic() { if (!webMic) return; clearInterval(webMic.timer); webMic
 async function startListening() {
   hist = new Array(12).fill(0); voiced = 0; cand = null; listening = true; listenStart = Date.now();
   clearTimeout(silentTimer);
-  silentTimer = setTimeout(() => { if (listening && voiced < 5) $('aStatus').textContent = 'לא שומע קול – קרב את הטלפון לזמר'; }, 3000);
+  silentTimer = setTimeout(() => {
+    if (!listening || voiced >= 5) return;
+    $('aStatus').textContent = 'לא שומע קול – קרב את הטלפון לזמר' + (micName ? ' (' + micName + ')' : '');
+    silentTimer = setTimeout(() => { if (listening && voiced < 15) stopListening('לא שמעתי מספיק – נסה שוב' + (micName ? ' (' + micName + ')' : '')); }, 7000);
+  }, 3000);
   $('lisBtn').classList.add('on'); $('lisTxt').textContent = 'מקשיב…'; $('sKey').innerHTML = '—';
   $('aStatus').textContent = 'שיר/י כמה שניות…';
   try {
