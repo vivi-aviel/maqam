@@ -160,7 +160,7 @@
 
 <div class="sheet hide" id="setSheet">
   <div class="card">
-    <h3>הגדרות · גרסה 16</h3>
+    <h3>הגדרות · גרסה 17</h3>
     <label for="outSel">שליחה אל (Output)</label>
     <select id="outSel"></select>
     <label for="inSel">קבלה מ (Input)</label>
@@ -348,7 +348,8 @@ function corr(a, b) {
 }
 function detectKey() {
   let best = null;
-  for (let t = 0; t < 12; t++) for (const minor of [false, true]) {
+  const modes = [S.playMinor !== false];
+  for (let t = 0; t < 12; t++) for (const minor of modes) {
     const prof = (minor ? KS_MIN : KS_MAJ), rot = [];
     for (let i = 0; i < 12; i++) rot.push(prof[(i - t + 12) % 12]);
     const r = corr(hist, rot);
@@ -356,17 +357,19 @@ function detectKey() {
   }
   return best;
 }
+let listenStart = 0, silentTimer = null;
 function onPitch(hz, clarity) {
-  if (!listening || !(hz > 70 && hz < 1100) || clarity < 0.8) return;
+  if (!listening || !(hz > 70 && hz < 1100) || clarity < 0.6) return;
   const m = 69 + 12 * Math.log2(hz / 440);
-  hist[((Math.round(m) % 12) + 12) % 12] += 1;
+  const pc = ((Math.round(m) % 12) + 12) % 12;
+  hist[pc] += 1;
   voiced++;
-  if (voiced < 50) { $('aStatus').textContent = 'שומע… עוד כמה שניות'; return; }
+  if (voiced < 15) { $('aStatus').textContent = 'שומע ' + N[pc] + '…'; return; }
   const k = detectKey(), now = Date.now();
-  if (!cand || cand.t !== k.t || cand.minor !== k.minor) { cand = k; candSince = now; }
+  if (!cand || cand.t !== k.t) { cand = k; candSince = now; }
   $('sKey').innerHTML = keyLabel(cand);
-  $('aStatus').textContent = 'כמעט… ממשיך להקשיב';
-  if (now - candSince > 2000) {
+  $('aStatus').textContent = 'שומע ' + N[pc] + '…';
+  if (now - candSince > 1000 || now - listenStart > 6000) {
     S.t = wrapT(cand.t - (S.playKey || 0)); S.singer = { t: cand.t, minor: cand.minor };
     persist(); render(); sendTranspose(); sendScale();
     stopListening('זוהה! הטרנספוז עודכן');
@@ -378,12 +381,12 @@ window.__micError = (msg) => { stopListening(msg || 'המיקרופון לא ז�
 function yin(x, sr) {
   const n = Math.min(x.length, 2048); let rms = 0;
   for (let i = 0; i < n; i++) rms += x[i] * x[i];
-  if (Math.sqrt(rms / n) < 0.01) return null;
+  if (Math.sqrt(rms / n) < 0.004) return null;
   const maxTau = Math.min(n >> 1, Math.floor(sr / 70)), minTau = Math.max(2, Math.floor(sr / 1100)), w = n - maxTau;
   const d = new Float32Array(maxTau + 1), c = new Float32Array(maxTau + 1); c[0] = 1; let run = 0;
   for (let t = 1; t <= maxTau; t++) { let s2 = 0; for (let i = 0; i < w; i++) { const v = x[i] - x[i + t]; s2 += v * v; } d[t] = s2; run += s2; c[t] = run ? s2 * t / run : 1; }
   let t = minTau, f = -1;
-  while (t < maxTau) { if (c[t] < 0.15) { while (t + 1 < maxTau && c[t + 1] < c[t]) t++; f = t; break; } t++; }
+  while (t < maxTau) { if (c[t] < 0.2) { while (t + 1 < maxTau && c[t + 1] < c[t]) t++; f = t; break; } t++; }
   if (f < 1) return null;
   let tt = f;
   if (f > 1 && f < maxTau) { const a = c[f - 1], b = c[f], e = c[f + 1], den = a - 2 * b + e; if (den) tt += (a - e) / (2 * den); }
@@ -399,7 +402,9 @@ async function startWebMic() {
 }
 function stopWebMic() { if (!webMic) return; clearInterval(webMic.timer); webMic.stream.getTracks().forEach((t) => t.stop()); try { webMic.ctx.close(); } catch (e) {} webMic = null; }
 async function startListening() {
-  hist = new Array(12).fill(0); voiced = 0; cand = null; listening = true;
+  hist = new Array(12).fill(0); voiced = 0; cand = null; listening = true; listenStart = Date.now();
+  clearTimeout(silentTimer);
+  silentTimer = setTimeout(() => { if (listening && voiced < 5) $('aStatus').textContent = 'לא שומע קול – קרב את הטלפון לזמר'; }, 3000);
   $('lisBtn').classList.add('on'); $('lisTxt').textContent = 'מקשיב…'; $('sKey').innerHTML = '—';
   $('aStatus').textContent = 'שיר/י כמה שניות…';
   try {
@@ -416,7 +421,7 @@ function stopListening(msg) {
 function renderAuto() {
   const open = !!S.autoOpen;
   $('abar').classList.toggle('hide', !open); $('autoBtn').classList.toggle('on', open);
-  const p = S.playKey || 0, mi = S.singer && S.singer.minor;
+  const p = S.playKey || 0, mi = S.playMinor !== false;
   $('pVal').innerHTML = `${N[p]}${mi ? 'm' : ''}<small>${HE[p]}</small>`;
   if (!listening) $('sKey').innerHTML = keyLabel(S.singer);
   $('aT').textContent = S.t > 0 ? '+' + S.t : S.t < 0 ? '−' + Math.abs(S.t) : '0';
@@ -429,6 +434,7 @@ $('autoBtn').onclick = () => { S.autoOpen = !S.autoOpen; if (!S.autoOpen && list
 $('aClose').onclick = () => { S.autoOpen = false; if (listening) stopListening(); persist(); render(); };
 $('pNext').onclick = () => { S.playKey = ((S.playKey || 0) + 1) % 12; retarget(); };
 $('pPrev').onclick = () => { S.playKey = ((S.playKey || 0) + 11) % 12; retarget(); };
+$('pVal').onclick = () => { S.playMinor = S.playMinor === false; S.singer = null; persist(); render(); };
 $('aMinus').onclick = () => setT(S.t - 1);
 $('aPlus').onclick = () => setT(S.t + 1);
 $('lisBtn').onclick = () => { if (listening) stopListening('ההאזנה נעצרה'); else startListening(); };

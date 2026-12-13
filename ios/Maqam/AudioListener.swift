@@ -69,7 +69,7 @@ enum Pitch {
         guard n >= 1024 else { return nil }
         var energy: Float = 0
         for i in 0..<n { energy += x[i] * x[i] }
-        guard (energy / Float(n)).squareRoot() >= 0.01 else { return nil }
+        guard (energy / Float(n)).squareRoot() >= 0.004 else { return nil }
 
         let maxTau = min(n / 2, Int(sampleRate / 70))
         let minTau = max(2, Int(sampleRate / 1100))
@@ -89,7 +89,7 @@ enum Pitch {
         var tau = minTau
         var found = -1
         while tau < maxTau {
-            if cmnd[tau] < 0.15 {
+            if cmnd[tau] < 0.2 {
                 while tau + 1 < maxTau && cmnd[tau + 1] < cmnd[tau] { tau += 1 }
                 found = tau
                 break
