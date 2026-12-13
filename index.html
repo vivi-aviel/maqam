@@ -166,7 +166,7 @@
 
 <div class="sheet hide" id="setSheet">
   <div class="card">
-    <h3>הגדרות · גרסה 22</h3>
+    <h3>הגדרות · גרסה 23</h3>
     <label for="outSel">שליחה אל (Output)</label>
     <select id="outSel"></select>
     <label for="inSel">קבלה מ (Input)</label>
@@ -364,6 +364,7 @@ const pk = () => (S.playKey === undefined ? 9 : S.playKey);
 // the app works out the transpose. (Maqam choice stays yours — this only sets the transpose.)
 let listening = false, webMic = null, silentTimer = null, stopTimer = null, micName = '', heard = 0;
 let curNote = null, recent = [], tunes = [], livePc = null, liveKey = '';
+let hist = new Array(12).fill(0), lastVoiced = 0; // time (ms) held on each note while listening
 const nativeAudio = () => !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.audio);
 const setSt = (m) => { $('aStatus').textContent = m; };
 function keyLabel(k) { return k ? `${N[k.t]}${k.minor ? 'm' : ''}<small>${HE[k.t]} ${k.minor ? 'מינור' : "מז'ור"}</small>` : '—'; }
@@ -390,8 +391,14 @@ function frame(t, hz, clar, rms) {
   if (!listening) return;
   // while you play the Kronos the mic hears the keyboard, not the singer
   if (held > 0 || Date.now() - lastKeyAt < 400) { setSt('מחכה שתעזוב את הקלידים…'); return; }
-  if (!(hz > 70 && hz < 1100 && clar >= 0.8 && rms >= 0.002)) { if (curNote && t - curNote.last > 150) closeNote(); return; }
+  if (!(hz > 70 && hz < 1100 && clar >= 0.8 && rms >= 0.002)) {
+    if (curNote && t - curNote.last > 150) closeNote();
+    // the singer stopped: set the note the singer held longest in this listen
+    if (lastVoiced && t - lastVoiced > 1500 && hist.reduce((a, b) => a + b, 0) >= 1500) finishListening();
+    return;
+  }
   const m = 69 + 12 * Math.log2(hz / 440);
+  lastVoiced = t; hist[nameOf(m).pc] += 50;
   if (curNote && t - curNote.last <= 150) {
     let d = m - curNote.c; d -= 12 * Math.round(d / 12);
     if (Math.abs(d) < 0.5) { curNote.n++; curNote.c += d / curNote.n; curNote.last = t; }
@@ -404,6 +411,14 @@ function frame(t, hz, clar, rms) {
     livePc = n.pc; $('sKey').innerHTML = noteHtml(n); $('sKey').classList.add('live');
     setSt('לחץ על התו כשהזמר על הטון');
   }
+}
+function finishListening() {
+  const best = hist.indexOf(Math.max(...hist));
+  closeNote();
+  S.singer = { t: best, minor: S.playMinor !== false }; S.t = wrapT(best - pk());
+  persist(); sendTranspose(); sendScale();
+  stopListening('זוהה: ' + N[best] + ' (' + HE[best] + ')');
+  render();
 }
 function setSinger(pc) {
   S.singer = { t: pc, minor: S.playMinor !== false }; S.t = wrapT(pc - pk());
@@ -455,6 +470,7 @@ async function startWebMic() {
 function stopWebMic() { if (!webMic) return; clearInterval(webMic.timer); webMic.stream.getTracks().forEach((t) => t.stop()); try { webMic.ctx.close(); } catch (e) {} webMic = null; }
 async function startListening() {
   curNote = null; recent = []; tunes = []; livePc = null; liveKey = ''; heard = 0; listening = true; renderRecent();
+  hist = new Array(12).fill(0); lastVoiced = 0;
   clearTimeout(silentTimer); clearTimeout(stopTimer);
   stopTimer = setTimeout(() => { if (listening) stopListening('ההאזנה נעצרה'); }, 90000);
   silentTimer = setTimeout(() => {
