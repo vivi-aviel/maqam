@@ -166,7 +166,7 @@
 
 <div class="sheet hide" id="setSheet">
   <div class="card">
-    <h3>הגדרות · גרסה 23</h3>
+    <h3>הגדרות · גרסה 24</h3>
     <label for="outSel">שליחה אל (Output)</label>
     <select id="outSel"></select>
     <label for="inSel">קבלה מ (Input)</label>
@@ -387,18 +387,21 @@ function closeNote() {
 function renderRecent() { // the last notes the singer held, in case the home note just went by
   $('recent').innerHTML = recent.map((n, i) => (n.key === liveKey ? '' : `<button dir="ltr" data-i="${i}">${N[n.pc]}${n.half ? '½♭' : ''}</button>`)).reverse().join('');
 }
+let framesSeen = 0;
 function frame(t, hz, clar, rms) {
   if (!listening) return;
+  framesSeen++;
   // while you play the Kronos the mic hears the keyboard, not the singer
   if (held > 0 || Date.now() - lastKeyAt < 400) { setSt('מחכה שתעזוב את הקלידים…'); return; }
-  if (!(hz > 70 && hz < 1100 && clar >= 0.8 && rms >= 0.002)) {
+  if (!(hz > 100 && hz < 1100 && clar >= 0.8 && rms >= 0.002)) {
     if (curNote && t - curNote.last > 150) closeNote();
     // the singer stopped: set the note the singer held longest in this listen
-    if (lastVoiced && t - lastVoiced > 1500 && hist.reduce((a, b) => a + b, 0) >= 1500) finishListening();
+    if (lastVoiced && t - lastVoiced > 1200 && hist.reduce((a, b) => a + b, 0) >= 2500) finishListening();
     return;
   }
   const m = 69 + 12 * Math.log2(hz / 440);
   lastVoiced = t; hist[nameOf(m).pc] += 50;
+  if (hist.reduce((a, b) => a + b, 0) >= 5000) { finishListening(); return; }   // enough singing: decide, no need to wait for silence
   if (curNote && t - curNote.last <= 150) {
     let d = m - curNote.c; d -= 12 * Math.round(d / 12);
     if (Math.abs(d) < 0.5) { curNote.n++; curNote.c += d / curNote.n; curNote.last = t; }
@@ -409,12 +412,33 @@ function frame(t, hz, clar, rms) {
     const n = nameOf(curNote.c), key = n.pc + (n.half ? 'h' : '');
     if (key !== liveKey) { liveKey = key; renderRecent(); }
     livePc = n.pc; $('sKey').innerHTML = noteHtml(n); $('sKey').classList.add('live');
-    setSt('לחץ על התו כשהזמר על הטון');
+    setSt('מקשיב… אפשר גם ללחוץ על התו הנכון');
   }
 }
+// Krumhansl-Schmuckler: which of the 24 keys fits the notes sung best, not just which note was longest
+const KS_MAJ = [6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88];
+const KS_MIN = [6.33,2.68,3.52,5.38,2.60,3.53,2.54,4.75,3.98,2.69,3.34,3.17];
+function findTonic(h) {
+  const corr = (prof, r) => {
+    const x = h, y = prof.map((_, i) => prof[(i - r + 12) % 12]);
+    const mx = x.reduce((a, b) => a + b, 0) / 12, my = y.reduce((a, b) => a + b, 0) / 12;
+    let n = 0, dx = 0, dy = 0;
+    for (let i = 0; i < 12; i++) { n += (x[i] - mx) * (y[i] - my); dx += (x[i] - mx) ** 2; dy += (y[i] - my) ** 2; }
+    return dx && dy ? n / Math.sqrt(dx * dy) : -1;
+  };
+  let bt = 0, bm = false, bc = -2;
+  for (let r = 0; r < 12; r++) {
+    const a = corr(KS_MAJ, r), b = corr(KS_MIN, r);
+    if (a > bc) { bc = a; bt = r; bm = false; }
+    if (b > bc) { bc = b; bt = r; bm = true; }
+  }
+  const wantMinor = S.playMinor !== false;
+  if (bm === wantMinor) return bt;
+  return wantMinor ? (bt + 9) % 12 : (bt + 3) % 12;   // relative minor / relative major
+}
 function finishListening() {
-  const best = hist.indexOf(Math.max(...hist));
   closeNote();
+  const best = findTonic(hist);
   S.singer = { t: best, minor: S.playMinor !== false }; S.t = wrapT(best - pk());
   persist(); sendTranspose(); sendScale();
   stopListening('זוהה: ' + N[best] + ' (' + HE[best] + ')');
@@ -470,7 +494,15 @@ async function startWebMic() {
 function stopWebMic() { if (!webMic) return; clearInterval(webMic.timer); webMic.stream.getTracks().forEach((t) => t.stop()); try { webMic.ctx.close(); } catch (e) {} webMic = null; }
 async function startListening() {
   curNote = null; recent = []; tunes = []; livePc = null; liveKey = ''; heard = 0; listening = true; renderRecent();
-  hist = new Array(12).fill(0); lastVoiced = 0;
+  hist = new Array(12).fill(0); lastVoiced = 0; framesSeen = 0;
+  if (nativeAudio()) {
+    setTimeout(() => {   // the mic sometimes does not open: try once more, then say so
+      if (!listening || framesSeen > 0) return;
+      try { window.webkit.messageHandlers.audio.postMessage({ op: 'stop' }); } catch (e) {}
+      setTimeout(() => { try { window.webkit.messageHandlers.audio.postMessage({ op: 'start' }); } catch (e) {} }, 300);
+      setTimeout(() => { if (listening && framesSeen === 0) stopListening('המיקרופון לא מגיב – לחץ Listen שוב'); }, 3000);
+    }, 2000);
+  }
   clearTimeout(silentTimer); clearTimeout(stopTimer);
   stopTimer = setTimeout(() => { if (listening) stopListening('ההאזנה נעצרה'); }, 90000);
   silentTimer = setTimeout(() => {
@@ -479,8 +511,8 @@ async function startListening() {
     silentTimer = setTimeout(() => { if (listening && heard < 3) stopListening('לא שמעתי קול'); }, 10000);
   }, 3000);
   $('lisBtn').classList.add('on'); $('lisTxt').textContent = 'עצור'; $('sKey').innerHTML = '…';
-  $('abar').classList.add('listening'); $('sLbl').textContent = 'לחץ כשזה הטון:';
-  setSt('מקשיב לזמר…');
+  $('abar').classList.add('listening'); $('sLbl').textContent = 'שומע:';
+  setSt('מקשיב… יחליט לבד אחרי כמה שניות');
   try {
     if (nativeAudio()) window.webkit.messageHandlers.audio.postMessage({ op: 'start' });
     else await startWebMic();
