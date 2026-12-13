@@ -36,6 +36,7 @@ jobs:
           xcodebuild -project Maqam.xcodeproj -scheme Maqam -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            MARKETING_VERSION=1.0.${{ github.run_number }} CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             build 2>&1 | tee ../build.log
 
       - name: Package .ipa
@@ -44,12 +45,45 @@ jobs:
           cp -R ios/build/Build/Products/Release-iphoneos/Maqam.app Payload/
           zip -qry Maqam.ipa Payload
 
+      - name: Write AltStore source
+        run: |
+          SIZE=$(stat -f%z Maqam.ipa)
+          DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          cat > source.json <<JSON
+          {
+            "name": "Maqam",
+            "identifier": "io.github.vivi-aviel.maqam.source",
+            "apps": [
+              {
+                "name": "מקאם",
+                "bundleIdentifier": "com.viviaviel.maqam",
+                "developerName": "vivi-aviel",
+                "localizedDescription": "Quarter-tone maqam controller for Korg Kronos.",
+                "iconURL": "https://vivi-aviel.github.io/maqam/ios/Maqam/Assets.xcassets/AppIcon.appiconset/icon-1024.png",
+                "versions": [
+                  {
+                    "version": "1.0.${{ github.run_number }}",
+                    "buildVersion": "${{ github.run_number }}",
+                    "date": "$DATE",
+                    "downloadURL": "https://github.com/vivi-aviel/maqam/releases/download/ipa/Maqam.ipa",
+                    "size": $SIZE,
+                    "minOSVersion": "16.0"
+                  }
+                ],
+                "appPermissions": { "entitlements": [], "privacy": {} }
+              }
+            ],
+            "news": []
+          }
+          JSON
+          python3 -m json.tool source.json > /dev/null
+
       - name: Publish download (release "ipa")
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete ipa --yes --cleanup-tag || true
-          gh release create ipa Maqam.ipa --title "Maqam for iPhone" \
+          gh release create ipa Maqam.ipa source.json --title "Maqam for iPhone" \
             --notes "Install with AltStore or SideStore. Built from ${GITHUB_SHA::7}."
 
       - name: Save build log on failure
