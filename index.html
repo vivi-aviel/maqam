@@ -98,6 +98,7 @@
       <button id="rNext" aria-label="טוניקה הבאה">‹</button>
       <b id="rVal">C</b>
       <button id="rPrev" aria-label="טוניקה קודמת">›</button>
+      <button id="rReset" class="hide" aria-label="איפוס טוניקה" style="width:auto;padding:0 8px;font-size:13px;color:var(--acc)">איפוס</button>
     </div>
     <div id="chips" style="display:flex;gap:8px"></div>
   </div>
@@ -126,7 +127,7 @@
 
 <div class="sheet hide" id="setSheet">
   <div class="card">
-    <h3>הגדרות · גרסה 13</h3>
+    <h3>הגדרות · גרסה 14</h3>
     <label for="outSel">שליחה אל (Output)</label>
     <select id="outSel"></select>
     <label for="inSel">קבלה מ (Input)</label>
@@ -166,7 +167,7 @@ const MANUAL = { ar: -50, tr: -23, my: -50 };
 const SCALE_NO = 15, SCALE_TYPE = 11 + SCALE_NO;
 
 const blank = () => ({ maqam: 'free', marks: {}, edited: false });
-let S = { tab: 'ar', root: 0, t: 0, shift: 0, ar: blank(), tr: blank(), my: blank(), mine: [] };
+let S = { tab: 'ar', root: 0, t: 0, shift: 0, rootLock: false, ar: blank(), tr: blank(), my: blank(), mine: [] };
 try { const saved = JSON.parse(localStorage.getItem('maqam-state') || 'null'); if (saved) S = Object.assign(S, saved); } catch (e) {}
 const persist = () => { try { localStorage.setItem('maqam-state', JSON.stringify(S)); } catch (e) {} };
 
@@ -240,7 +241,7 @@ function toggle(pc) {
 function pick(p) {
   const c = cur();
   if (!p) { c.maqam = 'free'; c.sc = null; c.edited = false; }
-  else { c.maqam = p.id; c.marks = Object.assign({}, p.m); c.sc = p.sc ? p.sc.slice() : null; c.edited = false; if (p.root !== undefined) S.root = p.root; }
+  else { c.maqam = p.id; c.marks = Object.assign({}, p.m); c.sc = p.sc ? p.sc.slice() : null; c.edited = false; if (p.root !== undefined && !S.rootLock) S.root = p.root; }
   persist(); render(); sendScale();
 }
 function render() {
@@ -248,6 +249,8 @@ function render() {
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === S.tab));
   $('tVal').textContent = S.t > 0 ? '+' + S.t : S.t < 0 ? '−' + Math.abs(S.t) : '0';
   $('rVal').textContent = N[S.root];
+  $('rReset').classList.toggle('hide', !S.rootLock);
+  document.querySelector('.root').style.borderColor = S.rootLock ? 'var(--acc)' : '';
   const c = cur(), chips = $('chips'); chips.innerHTML = '';
   const mk = (label, on, fn, del) => {
     const b = document.createElement('button'); b.className = 'chip' + (on ? ' on' : ''); b.textContent = label; b.onclick = fn;
@@ -275,8 +278,9 @@ $('tabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (!b) r
 $('tMinus').onclick = () => { S.t = Math.max(-12, S.t - 1); persist(); render(); sendTranspose(); sendScale(); };
 $('tPlus').onclick = () => { S.t = Math.min(12, S.t + 1); persist(); render(); sendTranspose(); sendScale(); };
 $('tReset').onclick = () => { S.t = 0; persist(); render(); sendTranspose(); sendScale(); };
-$('rNext').onclick = () => { S.root = (S.root + 1) % 12; persist(); render(); sendScale(); };
-$('rPrev').onclick = () => { S.root = (S.root + 11) % 12; persist(); render(); sendScale(); };
+$('rNext').onclick = () => { S.rootLock = true; S.root = (S.root + 1) % 12; persist(); render(); sendScale(); };
+$('rPrev').onclick = () => { S.rootLock = true; S.root = (S.root + 11) % 12; persist(); render(); sendScale(); };
+$('rReset').onclick = () => { S.rootLock = false; const c = cur(), p = presets().find((x) => x.id === c.maqam); S.root = p && p.root !== undefined ? p.root : 0; persist(); render(); sendScale(); };
 $('restore').onclick = () => { const c = cur(), p = presets().find((x) => x.id === c.maqam); if (p) pick(p); };
 $('clear').onclick = () => { const c = cur(); c.marks = {}; c.maqam = 'free'; c.sc = null; c.edited = false; persist(); render(); sendScale(); };
 $('panic').onclick = () => { for (let ch = 0; ch < 16; ch++) { tx([0xB0 | ch, 123, 0]); tx([0xB0 | ch, 120, 0]); } };
