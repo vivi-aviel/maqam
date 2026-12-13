@@ -28,8 +28,9 @@
   .tval b{font-size:22px;line-height:1;color:var(--acc);font-variant-numeric:tabular-nums}
   .tval small{font-size:9px;color:var(--m);margin-top:2px}
   .ghost{height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--m2);font-size:13px}
-  .row2{display:flex;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
-  .row2::-webkit-scrollbar{display:none}
+  .row2{display:flex;align-items:center;gap:8px}
+  #chips{flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;-webkit-overflow-scrolling:touch}
+  #chips::-webkit-scrollbar{display:none}
   .root{display:flex;align-items:center;gap:2px;height:40px;padding:0 4px 0 10px;border-radius:12px;background:var(--s);border:1px solid var(--line);flex:none}
   .root span{font-size:12px;color:var(--m);padding-left:4px}
   .root button{width:30px;height:34px;border:0;background:transparent;color:var(--m2);font-size:18px}
