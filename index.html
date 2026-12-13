@@ -160,7 +160,7 @@
 
 <div class="sheet hide" id="setSheet">
   <div class="card">
-    <h3>הגדרות · גרסה 19</h3>
+    <h3>הגדרות · גרסה 20</h3>
     <label for="outSel">שליחה אל (Output)</label>
     <select id="outSel"></select>
     <label for="inSel">קבלה מ (Input)</label>
@@ -174,7 +174,7 @@ const N = ['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
 const AR = [
   { id: 'rast', name: 'ראסט', m: { 4: -50, 11: -50 }, root: 0, sc: [0, 2, 4, 5, 7, 9, 11] },
   { id: 'bayati', name: 'ביאת', m: { 2: -50 }, root: 2, sc: [0, 2, 3, 5, 7, 8, 10] },
-  { id: 'muhayyar', name: 'ביאת מוחייאר', m: { 2: -50 }, root: 2, sc: [0, 2, 3, 5, 7, 8, 10] },
+  { id: 'muhayyar', name: 'ביאת מוחייאר', m: { 2: -50, 9: -50 }, root: 2, sc: [0, 2, 3, 5, 7, 9, 10] },
   { id: 'saba', name: 'סבא', m: { 2: -50 }, root: 2, sc: [0, 2, 3, 4, 7, 8, 10] },
   { id: 'husseini', name: 'חוסייני', m: { 2: -50, 9: -50 }, root: 2, sc: [0, 2, 3, 5, 7, 9, 10] },
   { id: 'suznak', name: 'סוזנאכ', m: { 4: -50 }, root: 0, sc: [0, 2, 4, 5, 7, 8, 11] },
@@ -201,8 +201,17 @@ const SCALE_NO = 15, SCALE_TYPE = 11 + SCALE_NO;
 
 const blank = () => ({ maqam: 'free', marks: {}, edited: false });
 let S = { tab: 'ar', root: 0, t: 0, shift: 0, rootLock: false, ar: blank(), tr: blank(), my: blank(), mine: [] };
-try { const saved = JSON.parse(localStorage.getItem('maqam-state') || 'null'); if (saved) S = Object.assign(S, saved); } catch (e) {}
-const persist = () => { try { localStorage.setItem('maqam-state', JSON.stringify(S)); } catch (e) {} };
+try {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem('maqam-state') || 'null'); } catch (e) {}
+  if (!saved && window.__savedState) saved = JSON.parse(window.__savedState); // backup kept by the iPhone app
+  if (saved) S = Object.assign(S, saved);
+} catch (e) {}
+const persist = () => {
+  const j = JSON.stringify(S);
+  try { localStorage.setItem('maqam-state', j); } catch (e) {}
+  try { window.webkit.messageHandlers.store.postMessage(j); } catch (e) {}
+};
 
 const $ = (id) => document.getElementById(id);
 const cur = () => S[S.tab];
@@ -223,10 +232,15 @@ function sendScale() {
   const sh = 0;
   for (let pc = 0; pc < 12; pc++) { const v = marks[rel(pc)]; tx(param(0x0F, 0, SCALE_NO, 38, (((pc + sh) % 12) + 12) % 12, v === undefined ? 0 : v)); }
 }
+function pointMsgs() {
+  const a = [param(0x00, 0, 0, 10, 0, SCALE_TYPE), param(0x00, 0, 0, 11, 0, 0), param(0x10, 0, 0, 1, 0, SCALE_TYPE), param(0x10, 0, 0, 3, 0, 0)];
+  for (let t = 0; t < 16; t++) a.push(param(0x04, t, 0, 28, 0, 0));
+  return a.map((m) => Array.from(m));
+}
 function pointSound() {
-  tx(param(0x00, 0, 0, 10, 0, SCALE_TYPE)); tx(param(0x00, 0, 0, 11, 0, 0));
-  tx(param(0x10, 0, 0, 1, 0, SCALE_TYPE)); tx(param(0x10, 0, 0, 3, 0, 0));
-  for (let t = 0; t < 16; t++) tx(param(0x04, t, 0, 28, 0, 0));
+  const msgs = pointMsgs();
+  msgs.forEach(tx);
+  try { if (out) window.webkit.messageHandlers.midi.postMessage({ op: 'arm', id: out.id, msgs }); } catch (e) {}
 }
 const sendTranspose = () => tx(param(0x0F, 0, 0, 1, 0, S.t)); // Kronos Key Transpose follows the app
 function sendAll() { sendTranspose(); sendScale(); pointSound(); }
@@ -383,6 +397,7 @@ function onPitch(hz, clarity) {
   $('sKey').innerHTML = keyLabel(cand);
   $('aStatus').textContent = 'שומע ' + N[pc] + '…';
   const et = ends.reduce((a, b) => a + b, 0);
+  if (now - listenStart > 6000 && voiced < 40) { stopListening('לא שמעתי מספיק – לא שיניתי כלום, נסה שוב'); return; }
   if ((et >= 2 && now - candSince > 700) || now - listenStart > 6000) {
     S.t = wrapT(cand.t - (S.playKey || 0)); S.singer = { t: cand.t, minor: cand.minor };
     persist(); render(); sendTranspose(); sendScale();

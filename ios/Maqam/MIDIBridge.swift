@@ -12,6 +12,10 @@ final class MIDIBridge: NSObject, WKScriptMessageHandler {
     private var inPort = MIDIPortRef()
     private var sources: [MIDIEndpointRef] = []
     private var sourceIDs: [String] = []
+    /// Messages that point the current sound at the maqam scale, and where to send them.
+    private var armed: [[UInt8]] = []
+    private var armedID = ""
+    private var pending: DispatchWorkItem?
 
     override init() {
         super.init()
@@ -23,7 +27,11 @@ final class MIDIBridge: NSObject, WKScriptMessageHandler {
             let index = Int(bitPattern: refCon) - 1
             let messages = MIDIBridge.split(MIDIBridge.bytes(of: list))
             guard !messages.isEmpty else { return }
-            DispatchQueue.main.async { self?.deliver(sourceIndex: index, messages: messages) }
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                if messages.contains(where: { ($0.first ?? 0) & 0xF0 == 0xC0 }) { self.repoint() }
+                self.deliver(sourceIndex: index, messages: messages)
+            }
         }
     }
 
@@ -34,6 +42,10 @@ final class MIDIBridge: NSObject, WKScriptMessageHandler {
         switch op {
         case "init":
             refresh(ready: true)
+        case "arm":
+            guard let id = body["id"] as? String, let msgs = body["msgs"] as? [[Any]] else { return }
+            armedID = id
+            armed = msgs.map { $0.compactMap { ($0 as? NSNumber)?.uint8Value } }
         case "send":
             guard let id = body["id"] as? String, let data = body["data"] as? [Any] else { return }
             send(to: id, bytes: data.compactMap { ($0 as? NSNumber)?.uint8Value })
@@ -78,6 +90,18 @@ final class MIDIBridge: NSObject, WKScriptMessageHandler {
             _ = MIDIPacketListAdd(list, size, first, 0, bytes.count, bytes)
             MIDISend(outPort, dest, list)
         }
+    }
+
+    /// New sound chosen on the Kronos: point it at the maqam scale again (natively, even if the page is busy).
+    private func repoint() {
+        guard !armed.isEmpty else { return }
+        pending?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self = self else { return }
+            for m in self.armed { self.send(to: self.armedID, bytes: m) }
+        }
+        pending = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
     }
 
     private func deliver(sourceIndex: Int, messages: [[UInt8]]) {
