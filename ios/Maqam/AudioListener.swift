@@ -7,6 +7,8 @@ final class AudioListener: NSObject, WKScriptMessageHandler {
     weak var webView: WKWebView?
     private let engine = AVAudioEngine()
     private var running = false
+    private var pending: [Float] = []
+    private var samplesDone: Double = 0
 
     override init() {
         super.init()
@@ -41,6 +43,7 @@ final class AudioListener: NSObject, WKScriptMessageHandler {
 
     private func start() {
         guard !running else { return }
+        pending = []; samplesDone = 0
         AVAudioSession.sharedInstance().requestRecordPermission { [weak self] granted in
             DispatchQueue.main.async {
                 guard let self = self else { return }
@@ -63,16 +66,23 @@ final class AudioListener: NSObject, WKScriptMessageHandler {
             js("window.__micInfo && window.__micInfo(" + jsString(inName) + ")")
             let input = engine.inputNode
             let format = input.outputFormat(forBus: 0)
-            let rate = format.sampleRate
             input.removeTap(onBus: 0)
             input.installTap(onBus: 0, bufferSize: 2048, format: format) { [weak self] buffer, _ in
-                guard let channel = buffer.floatChannelData?[0] else { return }
-                let count = Int(buffer.frameLength)
-                let samples = Array(UnsafeBufferPointer(start: channel, count: count))
-                guard let result = Pitch.yin(samples, sampleRate: rate) else { return }
-                DispatchQueue.main.async {
-                    self?.js("window.__pitch && window.__pitch(\(result.hz), \(result.clarity))")
+                guard let self = self, let channel = buffer.floatChannelData?[0] else { return }
+                let sr = buffer.format.sampleRate
+                self.pending.append(contentsOf: UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength)))
+                var frames: [String] = []
+                while self.pending.count >= 2048 {
+                    let win = Array(self.pending[0..<2048])
+                    self.pending.removeFirst(2048)
+                    self.samplesDone += 2048
+                    let t = self.samplesDone / sr * 1000
+                    let r = Pitch.analyze(win, sampleRate: sr)
+                    frames.append(String(format: "[%.1f,%.2f,%.3f,%.5f]", t, r.hz, r.clarity, r.rms))
                 }
+                guard !frames.isEmpty else { return }
+                let js = "window.__pitchBatch && window.__pitchBatch([" + frames.joined(separator: ",") + "])"
+                DispatchQueue.main.async { self.js(js) }
             }
             engine.prepare()
             try engine.start()
@@ -103,12 +113,18 @@ final class AudioListener: NSObject, WKScriptMessageHandler {
 
 /// YIN pitch detector.
 enum Pitch {
+    static func analyze(_ x: [Float], sampleRate: Double) -> (hz: Double, clarity: Double, rms: Double) {
+        let n = min(x.count, 2048)
+        var energy: Float = 0
+        for i in 0..<n { energy += x[i] * x[i] }
+        let rms = Double((energy / Float(max(n, 1))).squareRoot())
+        guard rms >= 0.002, let r = yin(x, sampleRate: sampleRate) else { return (0, 0, rms) }
+        return (r.hz, r.clarity, rms)
+    }
+
     static func yin(_ x: [Float], sampleRate: Double) -> (hz: Double, clarity: Double)? {
         let n = min(x.count, 2048)
         guard n >= 1024 else { return nil }
-        var energy: Float = 0
-        for i in 0..<n { energy += x[i] * x[i] }
-        guard (energy / Float(n)).squareRoot() >= 0.004 else { return nil }
 
         let maxTau = min(n / 2, Int(sampleRate / 70))
         let minTau = max(2, Int(sampleRate / 1100))

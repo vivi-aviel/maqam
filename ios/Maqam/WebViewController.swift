@@ -57,9 +57,10 @@ final class WebViewController: UIViewController, WKNavigationDelegate {
 
     // If iOS ever kills the page in the background, bring it straight back (settings are restored).
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        if let folder = Bundle.main.url(forResource: "web", withExtension: nil) {
-            webView.loadFileURL(folder.appendingPathComponent("index.html"), allowingReadAccessTo: folder)
-        }
+        guard let folder = Bundle.main.url(forResource: "web", withExtension: nil) else { return }
+        var parts = URLComponents(url: folder.appendingPathComponent("index.html"), resolvingAgainstBaseURL: false)
+        parts?.query = "recovered=1"   // keep tonic and transpose exactly as they were
+        if let url = parts?.url { webView.loadFileURL(url, allowingReadAccessTo: folder) }
     }
 
     override func viewWillAppear(_ animated: Bool) {

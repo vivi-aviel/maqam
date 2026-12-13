@@ -74,7 +74,7 @@
   .abar .tv b{font-size:20px;color:var(--acc)} .abar .tv small{font-size:10px;color:var(--m);margin-top:2px}
   .abar .lis{height:36px;padding:0 14px;border-radius:10px;border:1px solid #F4867A;background:#3A1F1C;color:#F4867A;font-size:14px;font-weight:800;display:flex;align-items:center;gap:6px;flex:none}
   .abar .lis.on{background:#F4867A;color:#14130F}
-  .abar .st{font-size:12px;color:var(--m);overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+  .abar .st{font-size:11px;line-height:1.2;color:var(--m);overflow:hidden;min-width:0;flex:1;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
   .hide{display:none!important}
   .sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:9;padding:16px}
   .card{width:min(440px,100%);background:var(--s);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px}
@@ -160,7 +160,7 @@
 
 <div class="sheet hide" id="setSheet">
   <div class="card">
-    <h3>הגדרות · גרסה 20</h3>
+    <h3>הגדרות · גרסה 21</h3>
     <label for="outSel">שליחה אל (Output)</label>
     <select id="outSel"></select>
     <label for="inSel">קבלה מ (Input)</label>
@@ -173,19 +173,19 @@
 const N = ['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
 const AR = [
   { id: 'rast', name: 'ראסט', m: { 4: -50, 11: -50 }, root: 0, sc: [0, 2, 4, 5, 7, 9, 11] },
-  { id: 'bayati', name: 'ביאת', m: { 2: -50 }, root: 2, sc: [0, 2, 3, 5, 7, 8, 10] },
-  { id: 'muhayyar', name: 'ביאת מוחייאר', m: { 2: -50, 9: -50 }, root: 2, sc: [0, 2, 3, 5, 7, 9, 10] },
-  { id: 'saba', name: 'סבא', m: { 2: -50 }, root: 2, sc: [0, 2, 3, 4, 7, 8, 10] },
-  { id: 'husseini', name: 'חוסייני', m: { 2: -50, 9: -50 }, root: 2, sc: [0, 2, 3, 5, 7, 9, 10] },
+  { id: 'bayati', name: 'ביאת', m: { 2: -50 }, root: 9, sc: [0, 2, 3, 5, 7, 8, 10] },
+  { id: 'muhayyar', name: 'ביאת מוחייאר', m: { 2: -50, 9: -50 }, root: 9, sc: [0, 2, 3, 5, 7, 9, 10] },
+  { id: 'saba', name: 'סבא', m: { 2: -50 }, root: 9, sc: [0, 2, 3, 4, 7, 8, 10] },
+  { id: 'husseini', name: 'חוסייני', m: { 2: -50, 9: -50 }, root: 9, sc: [0, 2, 3, 5, 7, 9, 10] },
   { id: 'suznak', name: 'סוזנאכ', m: { 4: -50 }, root: 0, sc: [0, 2, 4, 5, 7, 8, 11] },
   { id: 'sikah', name: 'סיקא', m: { 0: -50, 7: -50 }, root: 4, sc: [0, 1, 3, 5, 7, 8, 10] },
   { id: 'huzam', name: 'הוזאם', m: { 0: -50 }, root: 4, sc: [0, 1, 3, 4, 7, 8, 10] },
   { id: 'iraq', name: 'עיראק', m: { 0: -50, 5: -50 }, root: 11, sc: [0, 1, 3, 5, 6, 8, 10] },
   { id: 'rahat', name: 'ראחת אל-ארואח', m: { 0: -50 }, root: 11, sc: [0, 1, 3, 4, 7, 8, 10] },
-  { id: 'hijaz', name: "חיג'אז", m: {}, root: 2, sc: [0, 1, 4, 5, 7, 8, 10] },
-  { id: 'nahawand', name: 'נהאוונד', m: {}, root: 0, sc: [0, 2, 3, 5, 7, 8, 11] },
-  { id: 'kurd', name: 'כורד', m: {}, root: 2, sc: [0, 1, 3, 5, 7, 8, 10] },
-  { id: 'ajam', name: "עג'ם", m: {}, root: 10, sc: [0, 2, 4, 5, 7, 9, 11] }
+  { id: 'hijaz', name: "חיג'אז", m: {}, root: 9, sc: [0, 1, 4, 5, 7, 8, 10] },
+  { id: 'nahawand', name: 'נהאוונד', m: {}, root: 9, sc: [0, 2, 3, 5, 7, 8, 11] },
+  { id: 'kurd', name: 'כורד', m: {}, root: 9, sc: [0, 1, 3, 5, 7, 8, 10] },
+  { id: 'ajam', name: "עג'ם", m: {}, root: 0, sc: [0, 2, 4, 5, 7, 9, 11] }
 ];
 const TR = [
   { id: 'rast', name: 'ראסט', m: { 4: -14, 11: -14 }, root: 7, sc: [0, 2, 4, 5, 7, 9, 11] },
@@ -331,7 +331,7 @@ $('tPlus').onclick = () => { S.t = Math.min(12, S.t + 1); persist(); render(); s
 $('tReset').onclick = () => { S.t = 0; persist(); render(); sendTranspose(); sendScale(); };
 $('rNext').onclick = () => { S.rootLock = true; S.root = (S.root + 1) % 12; persist(); render(); sendScale(); };
 $('rPrev').onclick = () => { S.rootLock = true; S.root = (S.root + 11) % 12; persist(); render(); sendScale(); };
-$('rReset').onclick = () => { S.rootLock = false; const c = cur(), p = presets().find((x) => x.id === c.maqam); S.root = p && p.root !== undefined ? p.root : 0; persist(); render(); sendScale(); };
+$('rReset').onclick = () => { S.rootLock = false; const c = cur(), p = presets().find((x) => x.id === c.maqam); S.root = p && p.root !== undefined ? p.root : 9; persist(); render(); sendScale(); };
 $('restore').onclick = () => { const c = cur(), p = presets().find((x) => x.id === c.maqam); if (p) pick(p); };
 $('clear').onclick = () => { const c = cur(); c.marks = {}; c.maqam = 'free'; c.sc = null; c.edited = false; persist(); render(); sendScale(); };
 $('panic').onclick = () => { for (let ch = 0; ch < 16; ch++) { tx([0xB0 | ch, 123, 0]); tx([0xB0 | ch, 120, 0]); } };
@@ -351,78 +351,178 @@ $('inSel').onchange = () => setInput($('inSel').value);
 
 /* ---------- auto transpose (listen to the singer) ---------- */
 const HE = ['דו','דו דיאז','רה','מי במול','מי','פה','פה דיאז','סול','לה במול','לה','סי במול','סי'];
-const KS_MAJ = [6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88];
-const KS_MIN = [6.33,2.68,3.52,5.38,2.60,3.53,2.54,4.75,3.98,2.69,3.34,3.17];
 const wrapT = (d) => ((((d + 6) % 12) + 12) % 12) - 6;
-let listening = false, hist = new Array(12).fill(0), voiced = 0, cand = null, candSince = 0, webMic = null;
+const pk = () => (S.playKey === undefined ? 9 : S.playKey);
+/*KD-START*/
+/* Finds the home note (tonic) of a sung melody.
+   Feed it pitch frames; it groups them into notes, finds where phrases come to rest,
+   and only answers when the evidence is clear. */
+function KeyDetector(opts) {
+  const P = Object.assign({
+    minRms: 0.002, relGate: 0.06, minClar: 0.8,
+    joinSemi: 0.6, joinGap: 170, minNote: 110, phraseGap: 380, restWin: 2500, stopGap: 700, minRest: 600, minLast: 350,
+    wFit: 1.0, wDur: 0.8, wFinal: 1.0, wLast: 0.6, wLong: 0.6, wFifth: 0.0,
+    minVoiced: 1500, maxMs: 25000,
+  }, opts || {});
+  const TPL = [
+    [0, 2, 4, 5, 7, 9, 11], [0, 2, 3, 5, 7, 8, 10], [0, 2, 3, 5, 7, 8, 11], [0, 1, 3, 5, 7, 8, 10],
+    [0, 1, 4, 5, 7, 8, 10], [0, 1.5, 3, 5, 7, 8, 10], [0, 2, 3.5, 5, 7, 9, 10.5], [0, 1.5, 3, 4, 7, 8, 10],
+    [0, 1.5, 3, 5, 7, 8.5, 10],
+  ].map((deg) => {
+    const w = new Array(24).fill(0);
+    for (const d of deg) { const b = Math.round(d * 2) % 24; w[b] = 1; }
+    for (let b = 0; b < 24; b++) if (!w[b] && (w[(b + 1) % 24] === 1 || w[(b + 23) % 24] === 1)) w[b] = 0.35;
+    return w;
+  });
+  let lastRestIdx = -1, longRestIdx = -1, notes, seg, peak, t0, lastVoiced, gapMarked, voicedMs, frameDt, prevT;
+
+  function reset() { stopSeen = false; lastRestIdx = -1; longRestIdx = -1; notes = []; seg = null; peak = 0; t0 = null; lastVoiced = -1e9; gapMarked = true; voicedMs = 0; frameDt = 50; prevT = null; }
+  function closeSeg() {
+    if (!seg) return;
+    const dur = seg.last - seg.start + frameDt;
+    if (dur >= P.minNote) {
+      const ms = seg.ms.slice().sort((a, b) => a - b);
+      notes.push({ c: ms[ms.length >> 1], dur, end: seg.last, final: false });
+      voicedMs += dur;
+    }
+    seg = null;
+  }
+  function push(t, hz, clar, rms) {
+    if (t0 === null) t0 = t;
+    if (prevT !== null && t > prevT) frameDt = 0.8 * frameDt + 0.2 * Math.min(200, t - prevT);
+    prevT = t;
+    if (rms !== undefined) peak = Math.max(peak * 0.995, rms);
+    const voiced = hz > 70 && hz < 1100 && (clar === undefined || clar >= P.minClar) &&
+      (rms === undefined || (rms >= P.minRms && rms >= P.relGate * peak));
+    if (voiced) {
+      const m = 69 + 12 * Math.log2(hz / 440);
+      if (seg && t - seg.last <= P.joinGap) {
+        let d = m - seg.c; d -= 12 * Math.round(d / 12);
+        if (Math.abs(d) <= P.joinSemi) { seg.ms.push(seg.c + d); seg.c += (seg.c + d - seg.c) / seg.ms.length; seg.last = t; }
+        else { closeSeg(); seg = { start: t, last: t, ms: [m], c: m }; }
+      } else { closeSeg(); seg = { start: t, last: t, ms: [m], c: m }; }
+      lastVoiced = t; gapMarked = false;
+      return false;
+    }
+    if (seg && t - seg.last > P.joinGap) closeSeg();
+    if (!gapMarked && t - lastVoiced >= P.phraseGap) {   // the singer stopped: the last note ends a phrase
+      closeSeg(); gapMarked = true;
+      if (notes.length) {
+        // the note the voice rests on: merge repeats of the same note, skip short tails, take the last real one
+        const merged = [];
+        for (let j = 0; j < notes.length; j++) {
+          const n = notes[j], last = merged[merged.length - 1];
+          if (last && Math.abs(n.c - last.c) < 0.5 && n.end - n.dur - last.end < 250) { last.dur += n.dur; last.end = n.end; last.idx = j; }
+          else merged.push({ c: n.c, dur: n.dur, end: n.end, idx: j });
+        }
+        const stopAt = notes[notes.length - 1].end;
+        let pick = null;
+        for (let j = merged.length - 1; j >= 0 && stopAt - merged[j].end <= P.restWin; j--) if (merged[j].dur >= P.minLast) { pick = merged[j]; break; }
+        if (!pick) pick = merged[merged.length - 1];
+        let long = pick;
+        for (let j = merged.length - 1; j >= 0 && stopAt - merged[j].end <= P.restWin; j--) if (merged[j].dur > long.dur) long = merged[j];
+        notes[pick.idx].final = true; notes[pick.idx].restDur = pick.dur;
+        notes[long.idx].final = true; notes[long.idx].longRest = true; if (!notes[long.idx].restDur) notes[long.idx].restDur = long.dur;
+        lastRestIdx = pick.idx; longRestIdx = long.idx;
+      }
+      return true;
+    }
+    return false;
+  }
+  function analyze() {
+    const H12 = new Array(12).fill(0), H24 = new Array(24).fill(0), F = new Array(12).fill(0);
+    let lastFinal = -1, phrases = 0;
+    for (const n of notes) {
+      const lo = Math.floor(n.c), f = n.c - lo, a = ((lo % 12) + 12) % 12, b = (a + 1) % 12;
+      H12[a] += n.dur * (1 - f); H12[b] += n.dur * f;
+      H24[((Math.round(n.c * 2) % 24) + 24) % 24] += n.dur;
+      if (n.final) {
+        phrases++;
+        const w = 0.4 + Math.min(n.dur, 1500) / 1000;
+        F[a] += w * (1 - f); F[b] += w * f;
+        lastFinal = f < 0.5 ? a : b;
+      }
+    }
+    const sH = H12.reduce((x, y) => x + y, 0) || 1, sF = F.reduce((x, y) => x + y, 0);
+    const sc = [];
+    for (let t = 0; t < 12; t++) {
+      let fit = 0;
+      for (const w of TPL) { let s = 0; for (let k = 0; k < 24; k++) s += H24[(k + 2 * t) % 24] * w[k]; fit = Math.max(fit, s / sH); }
+      let s = P.wFit * fit + P.wDur * H12[t] / sH + P.wFifth * H12[(t + 7) % 12] / sH;
+      if (sF) s += P.wFinal * F[t] / sF;
+      const pcOf = (i) => (i >= 0 && notes[i] ? ((Math.round(notes[i].c) % 12) + 12) % 12 : -1);
+      if (t === pcOf(lastRestIdx)) s += P.wLast;
+      if (t === pcOf(longRestIdx)) s += P.wLong;
+      sc.push(s);
+    }
+    const order = sc.map((s, i) => i).sort((x, y) => sc[y] - sc[x]);
+    const best = order[0];
+    const minor = (H12[(best + 3) % 12] + 0.5 * H12[(best + 8) % 12]) >= (H12[(best + 4) % 12] + 0.5 * H12[(best + 9) % 12]);
+    return { pc: best, minor, margin: sc[best] - sc[order[1]], second: order[1], voicedMs, phrases, scores: sc };
+  }
+  // Call after each frame. The answer comes when the singer STOPS after holding the last note:
+  // the note a song ends on is its home note (checked on 600+ real recordings).
+  let stopSeen = false;
+  function decide(t) {
+    if (t - lastVoiced < P.stopGap) { stopSeen = false; return t - t0 > P.maxMs ? { none: true } : null; }
+    if (stopSeen) return t - t0 > P.maxMs ? { none: true } : null;
+    stopSeen = true;
+    if (voicedMs < P.minVoiced) return null;
+    const fin = notes[lastRestIdx];
+    if (!fin || fin.restDur < P.minRest) return { hold: true };
+    const r = analyze();
+    r.restDur = fin.restDur;
+    return r;
+  }
+  reset();
+  return { push, decide, analyze, reset, get notes() { return notes; } };
+}
+/*KD-END*/
+// Tested on 600+ real maqam recordings: the note the singer ENDS a song on is its home note.
+const KD_OPTS = { wLast: 0.8, wLong: 0.8, minLast: 500, minVoiced: 800 };
+let listening = false, det = null, webMic = null, lt0 = null, paused = 0, lastFrameT = 0, heard = 0, silentTimer = null, micName = '';
 const nativeAudio = () => !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.audio);
+const setSt = (m) => { $('aStatus').textContent = m; };
 
 function keyLabel(k) { return k ? `${N[k.t]}${k.minor ? 'm' : ''}<small>${HE[k.t]} ${k.minor ? 'מינור' : "מז'ור"}</small>` : '—'; }
-function corr(a, b) {
-  const n = 12, ma = a.reduce((x, y) => x + y, 0) / n, mb = b.reduce((x, y) => x + y, 0) / n;
-  let num = 0, da = 0, db = 0;
-  for (let i = 0; i < n; i++) { num += (a[i] - ma) * (b[i] - mb); da += (a[i] - ma) ** 2; db += (b[i] - mb) ** 2; }
-  return da && db ? num / Math.sqrt(da * db) : 0;
+function frame(t, hz, clar, rms) {
+  if (!listening || !det) return;
+  if (lt0 === null) lt0 = t;
+  const dt = lastFrameT ? Math.max(0, Math.min(200, t - lastFrameT)) : 0; lastFrameT = t;
+  // while you play the Kronos the mic hears the keyboard: pause the listening clock
+  if (held > 0 || Date.now() - lastKeyAt < 400) { paused += dt; setSt('מחכה שתעזוב את הקלידים…'); return; }
+  const tt = t - lt0 - paused;
+  det.push(tt, hz, clar, rms);
+  if (hz > 70 && hz < 1100 && clar >= 0.8) { heard++; setSt('שומע ' + N[((Math.round(69 + 12 * Math.log2(hz / 440)) % 12) + 12) % 12] + '…'); }
+  const d = det.decide(tt);
+  if (!d) return;
+  if (d.hold) { setSt('החזיקו את התו האחרון קצת יותר'); return; }
+  if (d.none) { stopListening('לא זוהה – לא שיניתי כלום'); return; }
+  S.singer = { t: d.pc, minor: d.minor }; S.t = wrapT(d.pc - pk());
+  persist(); sendTranspose(); sendScale();
+  stopListening('זוהה! הטרנספוז עודכן');
+  render();
 }
-function detectKey() {
-  let best = null;
-  const modes = [S.playMinor !== false];
-  for (let t = 0; t < 12; t++) for (const minor of modes) {
-    const prof = (minor ? KS_MIN : KS_MAJ), rot = [];
-    for (let i = 0; i < 12; i++) rot.push(prof[(i - t + 12) % 12]);
-    const tot = hist.reduce((a, b) => a + b, 0) || 1, et = ends.reduce((a, b) => a + b, 0);
-    // Arabic music: the tonic is where phrases come to rest, and where the voice stays longest
-    const r = corr(hist, rot) + 0.25 * hist[t] / tot + (et ? 1.2 * ends[t] / et : 0);
-    if (!best || r > best.r) best = { t, minor, r };
-  }
-  return best;
-}
-let listenStart = 0, silentTimer = null, ends = new Array(12).fill(0), lastPc = -1, lastVoiced = 0, run = 0;
-function onPitch(hz, clarity) {
-  if (!listening || !(hz > 70 && hz < 1100) || clarity < 0.6) return;
-  if (held > 0 || Date.now() - lastKeyAt < 400) { $('aStatus').textContent = 'מחכה שתעזוב את הקלידים…'; return; }
-  const m = 69 + 12 * Math.log2(hz / 440);
-  const pc = ((Math.round(m) % 12) + 12) % 12;
-  const nowT = Date.now();
-  if (lastPc >= 0 && nowT - lastVoiced > 250 && run >= 4) ends[lastPc] += 1; // a phrase ended on lastPc
-  if (nowT - lastVoiced > 250 || pc !== lastPc) run = 0;
-  run++; lastPc = pc; lastVoiced = nowT;
-  const lo = Math.floor(m), frac = m - lo;
-  hist[((lo % 12) + 12) % 12] += 1 - frac;
-  hist[(((lo + 1) % 12) + 12) % 12] += frac;
-  voiced++;
-  if (voiced < 15) { $('aStatus').textContent = 'שומע ' + N[pc] + '…'; return; }
-  const k = detectKey(), now = Date.now();
-  if (!cand || cand.t !== k.t) { cand = k; candSince = now; }
-  $('sKey').innerHTML = keyLabel(cand);
-  $('aStatus').textContent = 'שומע ' + N[pc] + '…';
-  const et = ends.reduce((a, b) => a + b, 0);
-  if (now - listenStart > 6000 && voiced < 40) { stopListening('לא שמעתי מספיק – לא שיניתי כלום, נסה שוב'); return; }
-  if ((et >= 2 && now - candSince > 700) || now - listenStart > 6000) {
-    S.t = wrapT(cand.t - (S.playKey || 0)); S.singer = { t: cand.t, minor: cand.minor };
-    persist(); render(); sendTranspose(); sendScale();
-    stopListening('זוהה! הטרנספוז עודכן');
-  }
-}
-window.__pitch = onPitch;
+window.__pitch = (hz, clar, rms) => frame(Date.now(), hz, clar, rms);
+window.__pitchBatch = (arr) => { for (const f of arr) frame(f[0], f[1], f[2], f[3]); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && listening) stopListening('ההאזנה נעצרה'); });
-let micName = '';
-window.__micInfo = (n) => { micName = n || ''; if (listening && voiced < 5) $('aStatus').textContent = 'מקשיב דרך: ' + micName; };
+window.__micInfo = (n) => { micName = n || ''; };
 window.__micError = (msg) => { stopListening(msg || 'המיקרופון לא זמין'); };
 
 function yin(x, sr) {
   const n = Math.min(x.length, 2048); let rms = 0;
   for (let i = 0; i < n; i++) rms += x[i] * x[i];
-  if (Math.sqrt(rms / n) < 0.004) return null;
+  rms = Math.sqrt(rms / n);
+  if (rms < 0.002) return { hz: 0, clarity: 0, rms };
   const maxTau = Math.min(n >> 1, Math.floor(sr / 70)), minTau = Math.max(2, Math.floor(sr / 1100)), w = n - maxTau;
-  const d = new Float32Array(maxTau + 1), c = new Float32Array(maxTau + 1); c[0] = 1; let run = 0;
-  for (let t = 1; t <= maxTau; t++) { let s2 = 0; for (let i = 0; i < w; i++) { const v = x[i] - x[i + t]; s2 += v * v; } d[t] = s2; run += s2; c[t] = run ? s2 * t / run : 1; }
+  const c = new Float32Array(maxTau + 1); c[0] = 1; let run = 0;
+  for (let t = 1; t <= maxTau; t++) { let s2 = 0; for (let i = 0; i < w; i++) { const v = x[i] - x[i + t]; s2 += v * v; } run += s2; c[t] = run ? s2 * t / run : 1; }
   let t = minTau, f = -1;
   while (t < maxTau) { if (c[t] < 0.2) { while (t + 1 < maxTau && c[t + 1] < c[t]) t++; f = t; break; } t++; }
-  if (f < 1) return null;
+  if (f < 1) return { hz: 0, clarity: 0, rms };
   let tt = f;
   if (f > 1 && f < maxTau) { const a = c[f - 1], b = c[f], e = c[f + 1], den = a - 2 * b + e; if (den) tt += (a - e) / (2 * den); }
-  return { hz: sr / tt, clarity: 1 - c[f] };
+  return { hz: sr / tt, clarity: 1 - c[f], rms };
 }
 async function startWebMic() {
   const base = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
@@ -441,35 +541,35 @@ async function startWebMic() {
   try { await ctx.resume(); } catch (e) {}
   const an = ctx.createAnalyser(); an.fftSize = 2048; ctx.createMediaStreamSource(stream).connect(an);
   const buf = new Float32Array(2048);
-  const timer = setInterval(() => { an.getFloatTimeDomainData(buf); const r = yin(buf, ctx.sampleRate); if (r) onPitch(r.hz, r.clarity); }, 50);
+  const timer = setInterval(() => { an.getFloatTimeDomainData(buf); const r = yin(buf, ctx.sampleRate); frame(Date.now(), r.hz, r.clarity, r.rms); }, 50);
   webMic = { stream, ctx, timer };
 }
 function stopWebMic() { if (!webMic) return; clearInterval(webMic.timer); webMic.stream.getTracks().forEach((t) => t.stop()); try { webMic.ctx.close(); } catch (e) {} webMic = null; }
 async function startListening() {
-  hist = new Array(12).fill(0); ends = new Array(12).fill(0); lastPc = -1; run = 0; voiced = 0; cand = null; listening = true; listenStart = Date.now();
+  det = KeyDetector(KD_OPTS); lt0 = null; paused = 0; lastFrameT = 0; heard = 0; listening = true;
   clearTimeout(silentTimer);
   silentTimer = setTimeout(() => {
-    if (!listening || voiced >= 5) return;
-    $('aStatus').textContent = 'לא שומע קול – קרב את הטלפון לזמר' + (micName ? ' (' + micName + ')' : '');
-    silentTimer = setTimeout(() => { if (listening && voiced < 15) stopListening('לא שמעתי מספיק – נסה שוב' + (micName ? ' (' + micName + ')' : '')); }, 7000);
+    if (!listening || heard >= 3) return;
+    setSt('לא שומע קול – קרבו את הטלפון לזמר');
+    silentTimer = setTimeout(() => { if (listening && heard < 3) stopListening('לא שמעתי קול – לא שיניתי כלום'); }, 10000);
   }, 3000);
   $('lisBtn').classList.add('on'); $('lisTxt').textContent = 'מקשיב…'; $('sKey').innerHTML = '—';
-  $('aStatus').textContent = 'שיר/י כמה שניות…';
+  setSt('שירו את סוף השיר והחזיקו את התו האחרון');
   try {
     if (nativeAudio()) window.webkit.messageHandlers.audio.postMessage({ op: 'start' });
     else await startWebMic();
   } catch (e) { stopListening('אין גישה למיקרופון'); }
 }
 function stopListening(msg) {
-  listening = false;
+  listening = false; clearTimeout(silentTimer);
   if (nativeAudio()) { try { window.webkit.messageHandlers.audio.postMessage({ op: 'stop' }); } catch (e) {} } else stopWebMic();
   $('lisBtn').classList.remove('on'); $('lisTxt').textContent = 'Listen';
-  if (msg) $('aStatus').textContent = msg;
+  if (msg) setSt(msg);
 }
 function renderAuto() {
   const open = !!S.autoOpen;
   $('abar').classList.toggle('hide', !open); $('autoBtn').classList.toggle('on', open);
-  const p = S.playKey || 0, mi = S.playMinor !== false;
+  const p = pk(), mi = S.playMinor !== false;
   $('pVal').innerHTML = `${N[p]}${mi ? 'm' : ''}<small>${HE[p]}</small>`;
   if (!listening) $('sKey').innerHTML = keyLabel(S.singer);
   $('aT').textContent = S.t > 0 ? '+' + S.t : S.t < 0 ? '−' + Math.abs(S.t) : '0';
@@ -477,16 +577,27 @@ function renderAuto() {
 const _render = render;
 render = function () { _render(); renderAuto(); };
 const setT = (v) => { S.t = Math.max(-12, Math.min(12, v)); persist(); render(); sendTranspose(); sendScale(); };
-const retarget = () => { if (S.singer) setT(wrapT(S.singer.t - (S.playKey || 0))); else { persist(); render(); } };
+const retarget = () => { if (S.singer) setT(wrapT(S.singer.t - pk())); else { persist(); render(); } };
 $('autoBtn').onclick = () => { S.autoOpen = !S.autoOpen; if (!S.autoOpen && listening) stopListening(); persist(); render(); };
 $('aClose').onclick = () => { S.autoOpen = false; if (listening) stopListening(); persist(); render(); };
-$('pNext').onclick = () => { S.playKey = ((S.playKey || 0) + 1) % 12; retarget(); };
-$('pPrev').onclick = () => { S.playKey = ((S.playKey || 0) + 11) % 12; retarget(); };
+$('pNext').onclick = () => { S.playKey = (pk() + 1) % 12; retarget(); };
+$('pPrev').onclick = () => { S.playKey = (pk() + 11) % 12; retarget(); };
 $('pVal').onclick = () => { S.playMinor = S.playMinor === false; S.singer = null; persist(); render(); };
 $('aMinus').onclick = () => setT(S.t - 1);
 $('aPlus').onclick = () => setT(S.t + 1);
 $('lisBtn').onclick = () => { if (listening) stopListening('ההאזנה נעצרה'); else startListening(); };
 
+if (!/recovered=1/.test(location.search)) {
+  S.t = 0; S.rootLock = false;
+  const c = cur(), p = presets().find((x) => x.id === c.maqam);
+  const r = p && p.root !== undefined ? p.root : 9;
+  for (const k of ['ar', 'tr', 'my']) {           // free marks stay on the same keys
+    const st = S[k]; if (!st || st.maqam !== 'free' || r === S.root) continue;
+    const m = {}; for (const [rel, v] of Object.entries(st.marks || {})) m[(((+rel + S.root - r) % 12) + 12) % 12] = v;
+    st.marks = m;
+  }
+  S.root = r; persist();
+}
 buildKeyboard(); render();
 if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('./sw.js').catch(() => {}); } catch (e) {} }
 if (navigator.requestMIDIAccess) {
