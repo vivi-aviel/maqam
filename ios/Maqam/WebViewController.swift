@@ -4,6 +4,7 @@ import WebKit
 final class WebViewController: UIViewController {
     private var webView: WKWebView!
     private let midi = MIDIBridge()
+    private let audio = AudioListener()
 
     override func loadView() {
         let controller = WKUserContentController()
@@ -12,6 +13,7 @@ final class WebViewController: UIViewController {
             controller.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
         controller.add(midi, name: "midi")
+        controller.add(audio, name: "audio")
 
         let config = WKWebViewConfiguration()
         config.userContentController = controller
@@ -25,6 +27,7 @@ final class WebViewController: UIViewController {
         web.scrollView.isScrollEnabled = false
         web.scrollView.contentInsetAdjustmentBehavior = .never
         midi.webView = web
+        audio.webView = web
         webView = web
         view = web
     }

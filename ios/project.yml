@@ -30,6 +30,7 @@ targets:
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         LSRequiresIPhoneOS: true
+        NSMicrophoneUsageDescription: "המיקרופון משמש לזיהוי הסולם שהזמר שר"
         UILaunchScreen: {}
         UIRequiresFullScreen: true
         UIStatusBarHidden: true
