@@ -160,7 +160,7 @@
 
 <div class="sheet hide" id="setSheet">
   <div class="card">
-    <h3>הגדרות · גרסה 18</h3>
+    <h3>הגדרות · גרסה 19</h3>
     <label for="outSel">שליחה אל (Output)</label>
     <select id="outSel"></select>
     <label for="inSel">קבלה מ (Input)</label>
@@ -232,9 +232,13 @@ const sendTranspose = () => tx(param(0x0F, 0, 0, 1, 0, S.t)); // Kronos Key Tran
 function sendAll() { sendTranspose(); sendScale(); pointSound(); }
 function queueScale() { clearTimeout(sendTimer); sendTimer = setTimeout(sendScale, 15); }
 
+let held = 0, lastKeyAt = 0;
 function onInput(e) {
-  const d = e.data;
-  if ((d[0] & 0xF0) === 0xC0) setTimeout(pointSound, 250);
+  const d = e.data, st = d[0] & 0xF0;
+  if (st === 0xC0) setTimeout(pointSound, 250);
+  if (st === 0x90 && d[2] > 0) { held++; lastKeyAt = Date.now(); }
+  else if (st === 0x80 || (st === 0x90 && d[2] === 0)) { held = Math.max(0, held - 1); lastKeyAt = Date.now(); }
+  else if (st === 0xB0 && (d[1] === 123 || d[1] === 120)) held = 0;
 }
 function fillPorts() {
   const so = $('outSel'), si = $('inSel'); so.innerHTML = ''; si.innerHTML = '';
@@ -352,30 +356,41 @@ function detectKey() {
   for (let t = 0; t < 12; t++) for (const minor of modes) {
     const prof = (minor ? KS_MIN : KS_MAJ), rot = [];
     for (let i = 0; i < 12; i++) rot.push(prof[(i - t + 12) % 12]);
-    const r = corr(hist, rot);
+    const tot = hist.reduce((a, b) => a + b, 0) || 1, et = ends.reduce((a, b) => a + b, 0);
+    // Arabic music: the tonic is where phrases come to rest, and where the voice stays longest
+    const r = corr(hist, rot) + 0.25 * hist[t] / tot + (et ? 1.2 * ends[t] / et : 0);
     if (!best || r > best.r) best = { t, minor, r };
   }
   return best;
 }
-let listenStart = 0, silentTimer = null;
+let listenStart = 0, silentTimer = null, ends = new Array(12).fill(0), lastPc = -1, lastVoiced = 0, run = 0;
 function onPitch(hz, clarity) {
   if (!listening || !(hz > 70 && hz < 1100) || clarity < 0.6) return;
+  if (held > 0 || Date.now() - lastKeyAt < 400) { $('aStatus').textContent = 'מחכה שתעזוב את הקלידים…'; return; }
   const m = 69 + 12 * Math.log2(hz / 440);
   const pc = ((Math.round(m) % 12) + 12) % 12;
-  hist[pc] += 1;
+  const nowT = Date.now();
+  if (lastPc >= 0 && nowT - lastVoiced > 250 && run >= 4) ends[lastPc] += 1; // a phrase ended on lastPc
+  if (nowT - lastVoiced > 250 || pc !== lastPc) run = 0;
+  run++; lastPc = pc; lastVoiced = nowT;
+  const lo = Math.floor(m), frac = m - lo;
+  hist[((lo % 12) + 12) % 12] += 1 - frac;
+  hist[(((lo + 1) % 12) + 12) % 12] += frac;
   voiced++;
   if (voiced < 15) { $('aStatus').textContent = 'שומע ' + N[pc] + '…'; return; }
   const k = detectKey(), now = Date.now();
   if (!cand || cand.t !== k.t) { cand = k; candSince = now; }
   $('sKey').innerHTML = keyLabel(cand);
   $('aStatus').textContent = 'שומע ' + N[pc] + '…';
-  if (now - candSince > 1000 || now - listenStart > 6000) {
+  const et = ends.reduce((a, b) => a + b, 0);
+  if ((et >= 2 && now - candSince > 700) || now - listenStart > 6000) {
     S.t = wrapT(cand.t - (S.playKey || 0)); S.singer = { t: cand.t, minor: cand.minor };
     persist(); render(); sendTranspose(); sendScale();
     stopListening('זוהה! הטרנספוז עודכן');
   }
 }
 window.__pitch = onPitch;
+document.addEventListener('visibilitychange', () => { if (document.hidden && listening) stopListening('ההאזנה נעצרה'); });
 let micName = '';
 window.__micInfo = (n) => { micName = n || ''; if (listening && voiced < 5) $('aStatus').textContent = 'מקשיב דרך: ' + micName; };
 window.__micError = (msg) => { stopListening(msg || 'המיקרופון לא זמין'); };
@@ -408,6 +423,7 @@ async function startWebMic() {
     window.__micInfo(stream.getAudioTracks()[0].label);
   } catch (e) {}
   const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  try { await ctx.resume(); } catch (e) {}
   const an = ctx.createAnalyser(); an.fftSize = 2048; ctx.createMediaStreamSource(stream).connect(an);
   const buf = new Float32Array(2048);
   const timer = setInterval(() => { an.getFloatTimeDomainData(buf); const r = yin(buf, ctx.sampleRate); if (r) onPitch(r.hz, r.clarity); }, 50);
@@ -415,7 +431,7 @@ async function startWebMic() {
 }
 function stopWebMic() { if (!webMic) return; clearInterval(webMic.timer); webMic.stream.getTracks().forEach((t) => t.stop()); try { webMic.ctx.close(); } catch (e) {} webMic = null; }
 async function startListening() {
-  hist = new Array(12).fill(0); voiced = 0; cand = null; listening = true; listenStart = Date.now();
+  hist = new Array(12).fill(0); ends = new Array(12).fill(0); lastPc = -1; run = 0; voiced = 0; cand = null; listening = true; listenStart = Date.now();
   clearTimeout(silentTimer);
   silentTimer = setTimeout(() => {
     if (!listening || voiced >= 5) return;

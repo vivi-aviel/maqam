@@ -1,4 +1,5 @@
 import AVFoundation
+import UIKit
 import WebKit
 
 /// Listens to the microphone and reports the sung pitch to the page (window.__pitch).
@@ -6,6 +7,32 @@ final class AudioListener: NSObject, WKScriptMessageHandler {
     weak var webView: WKWebView?
     private let engine = AVAudioEngine()
     private var running = false
+
+    override init() {
+        super.init()
+        let nc = NotificationCenter.default
+        // phone call / Siri / another app took the mic
+        nc.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] n in
+            guard let self = self, self.running,
+                  let raw = n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                  AVAudioSession.InterruptionType(rawValue: raw) == .began else { return }
+            self.stop()
+            self.js("window.__micError && window.__micError('ההאזנה נקטעה – לחץ Listen שוב')")
+        }
+        // USB plugged/unplugged while listening: rebuild on the iPhone mic and keep going
+        nc.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
+            guard let self = self, self.running else { return }
+            self.engine.inputNode.removeTap(onBus: 0)
+            self.engine.stop()
+            self.running = false
+            self.begin()
+        }
+        nc.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let self = self, self.running else { return }
+            self.stop()
+            self.js("window.__micError && window.__micError('ההאזנה נעצרה')")
+        }
+    }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let body = message.body as? [String: Any], let op = body["op"] as? String else { return }
