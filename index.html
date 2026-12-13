@@ -125,7 +125,7 @@
 
 <div class="sheet hide" id="setSheet">
   <div class="card">
-    <h3>הגדרות · גרסה 12</h3>
+    <h3>הגדרות · גרסה 13</h3>
     <label for="outSel">שליחה אל (Output)</label>
     <select id="outSel"></select>
     <label for="inSel">קבלה מ (Input)</label>
@@ -231,7 +231,9 @@ function toggle(pc) {
     const p = presets().find((x) => x.id === c.maqam);
     c.marks[r] = p && p.m[r] !== undefined ? p.m[r] : MANUAL[S.tab];
   }
-  c.edited = c.maqam !== 'free';
+  const pp = presets().find((x) => x.id === c.maqam);
+  const same = (a, b) => { const ka = Object.keys(a), kb = Object.keys(b); return ka.length === kb.length && ka.every((k) => a[k] === b[k]); };
+  c.edited = !!pp && !same(c.marks, pp.m);
   persist(); render(); queueScale();
 }
 function pick(p) {
