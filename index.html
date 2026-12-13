@@ -45,6 +45,9 @@
   .b{position:absolute;top:0;width:8.2%;height:60%;border:0;border-radius:3px 3px 10px 10px;background:#26231E;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;padding-bottom:8px;box-shadow:0 4px 10px rgba(0,0,0,.45);z-index:2}
   .b.on{background:var(--bOn)}
   .b .n{font-size:12px;font-weight:600;color:var(--m2)}
+  .sd{position:absolute;left:50%;transform:translateX(-50%);width:14px;height:14px;border-radius:50%;border:2.5px solid #8A847A;box-sizing:border-box}
+  .w .sd{top:calc(60% + 12px)} .b .sd{top:12px;border-color:#C9C3B8}
+  .sd.t{background:var(--acc);border-color:var(--acc)}
   .c{font-size:13px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--acc);color:var(--accFg);font-variant-numeric:tabular-nums}
   .b .c{font-size:11px;padding:2px 6px}
   .bot{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px}
@@ -122,7 +125,7 @@
 
 <div class="sheet hide" id="setSheet">
   <div class="card">
-    <h3>הגדרות · גרסה 11</h3>
+    <h3>הגדרות · גרסה 12</h3>
     <label for="outSel">שליחה אל (Output)</label>
     <select id="outSel"></select>
     <label for="inSel">קבלה מ (Input)</label>
@@ -134,25 +137,29 @@
 <script>
 const N = ['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
 const AR = [
-  { id: 'rast', name: 'ראסט', m: { 4: -50, 11: -50 }, root: 0 },
-  { id: 'bayati', name: 'ביאת', m: { 2: -50 }, root: 2 },
-  { id: 'muhayyar', name: 'ביאת מוחייאר', m: { 2: -50 }, root: 2 },
-  { id: 'saba', name: 'סבא', m: { 2: -50 }, root: 2 },
-  { id: 'husseini', name: 'חוסייני', m: { 2: -50, 9: -50 }, root: 2 },
-  { id: 'suznak', name: 'סוזנאכ', m: { 4: -50 }, root: 0 },
-  { id: 'sikah', name: 'סיקא', m: { 0: -50, 7: -50 }, root: 4 },
-  { id: 'huzam', name: 'הוזאם', m: { 0: -50 }, root: 4 },
-  { id: 'iraq', name: 'עיראק', m: { 0: -50, 5: -50 }, root: 11 },
-  { id: 'rahat', name: 'ראחת אל-ארואח', m: { 0: -50 }, root: 11 }
+  { id: 'rast', name: 'ראסט', m: { 4: -50, 11: -50 }, root: 0, sc: [0, 2, 4, 5, 7, 9, 11] },
+  { id: 'bayati', name: 'ביאת', m: { 2: -50 }, root: 2, sc: [0, 2, 3, 5, 7, 8, 10] },
+  { id: 'muhayyar', name: 'ביאת מוחייאר', m: { 2: -50 }, root: 2, sc: [0, 2, 3, 5, 7, 8, 10] },
+  { id: 'saba', name: 'סבא', m: { 2: -50 }, root: 2, sc: [0, 2, 3, 4, 7, 8, 10] },
+  { id: 'husseini', name: 'חוסייני', m: { 2: -50, 9: -50 }, root: 2, sc: [0, 2, 3, 5, 7, 9, 10] },
+  { id: 'suznak', name: 'סוזנאכ', m: { 4: -50 }, root: 0, sc: [0, 2, 4, 5, 7, 8, 11] },
+  { id: 'sikah', name: 'סיקא', m: { 0: -50, 7: -50 }, root: 4, sc: [0, 1, 3, 5, 7, 8, 10] },
+  { id: 'huzam', name: 'הוזאם', m: { 0: -50 }, root: 4, sc: [0, 1, 3, 4, 7, 8, 10] },
+  { id: 'iraq', name: 'עיראק', m: { 0: -50, 5: -50 }, root: 11, sc: [0, 1, 3, 5, 6, 8, 10] },
+  { id: 'rahat', name: 'ראחת אל-ארואח', m: { 0: -50 }, root: 11, sc: [0, 1, 3, 4, 7, 8, 10] },
+  { id: 'hijaz', name: "חיג'אז", m: {}, root: 2, sc: [0, 1, 4, 5, 7, 8, 10] },
+  { id: 'nahawand', name: 'נהאוונד', m: {}, root: 0, sc: [0, 2, 3, 5, 7, 8, 11] },
+  { id: 'kurd', name: 'כורד', m: {}, root: 2, sc: [0, 1, 3, 5, 7, 8, 10] },
+  { id: 'ajam', name: "עג'ם", m: {}, root: 10, sc: [0, 2, 4, 5, 7, 9, 11] }
 ];
 const TR = [
-  { id: 'rast', name: 'ראסט', m: { 4: -14, 11: -14 }, root: 7 },
-  { id: 'ussak', name: 'עושאק', m: { 2: -19 }, root: 2 },
-  { id: 'hicaz', name: "חיג'אז", m: { 1: 13, 4: -15 }, root: 2 },
-  { id: 'saba', name: 'סבא', m: { 2: -19 }, root: 2 },
-  { id: 'karcigar', name: "קרג'יגר", m: { 2: -19 }, root: 2 },
-  { id: 'segah', name: 'סגאה', m: { 0: -15, 7: -15 }, root: 4 },
-  { id: 'huzzam', name: 'הוזאם', m: { 0: -15 }, root: 4 }
+  { id: 'rast', name: 'ראסט', m: { 4: -14, 11: -14 }, root: 7, sc: [0, 2, 4, 5, 7, 9, 11] },
+  { id: 'ussak', name: 'עושאק', m: { 2: -19 }, root: 2, sc: [0, 2, 3, 5, 7, 8, 10] },
+  { id: 'hicaz', name: "חיג'אז", m: { 1: 13, 4: -15 }, root: 2, sc: [0, 1, 4, 5, 7, 8, 10] },
+  { id: 'saba', name: 'סבא', m: { 2: -19 }, root: 2, sc: [0, 2, 3, 4, 7, 8, 10] },
+  { id: 'karcigar', name: "קרג'יגר", m: { 2: -19 }, root: 2, sc: [0, 2, 3, 5, 6, 9, 10] },
+  { id: 'segah', name: 'סגאה', m: { 0: -15, 7: -15 }, root: 4, sc: [0, 1, 3, 5, 7, 8, 10] },
+  { id: 'huzzam', name: 'הוזאם', m: { 0: -15 }, root: 4, sc: [0, 1, 3, 4, 7, 8, 10] }
 ];
 const MANUAL = { ar: -50, tr: -23, my: -50 };
 const SCALE_NO = 15, SCALE_TYPE = 11 + SCALE_NO;
@@ -229,8 +236,8 @@ function toggle(pc) {
 }
 function pick(p) {
   const c = cur();
-  if (!p) { c.maqam = 'free'; c.edited = false; }
-  else { c.maqam = p.id; c.marks = Object.assign({}, p.m); c.edited = false; if (p.root !== undefined) S.root = p.root; }
+  if (!p) { c.maqam = 'free'; c.sc = null; c.edited = false; }
+  else { c.maqam = p.id; c.marks = Object.assign({}, p.m); c.sc = p.sc ? p.sc.slice() : null; c.edited = false; if (p.root !== undefined) S.root = p.root; }
   persist(); render(); sendScale();
 }
 function render() {
@@ -252,7 +259,8 @@ function render() {
   document.querySelectorAll('#kb [data-pc]').forEach((k) => {
     const pc = Number(k.dataset.pc), v = c.marks[rel(pc)], on = v !== undefined;
     k.classList.toggle('on', on);
-    k.innerHTML = (on ? `<span class="c">${fmt(v)}</span>` : '') + `<span class="n">${N[pc]}</span>`;
+    const r = rel(pc), inSc = c.sc && c.sc.indexOf(r) >= 0;
+    k.innerHTML = (inSc ? `<span class="sd${r === 0 ? ' t' : ''}"></span>` : '') + (on ? `<span class="c">${fmt(v)}</span>` : '') + `<span class="n">${N[pc]}</span>`;
     k.setAttribute('aria-label', N[pc] + (on ? ' ' + fmt(v) : ''));
   });
   for (let pc = 0; pc < 12; pc++) { const v = c.marks[rel(pc)]; if (v !== undefined) list.push(N[pc] + ' ' + fmt(v)); }
@@ -267,14 +275,14 @@ $('tReset').onclick = () => { S.t = 0; persist(); render(); sendTranspose(); sen
 $('rNext').onclick = () => { S.root = (S.root + 1) % 12; persist(); render(); sendScale(); };
 $('rPrev').onclick = () => { S.root = (S.root + 11) % 12; persist(); render(); sendScale(); };
 $('restore').onclick = () => { const c = cur(), p = presets().find((x) => x.id === c.maqam); if (p) pick(p); };
-$('clear').onclick = () => { const c = cur(); c.marks = {}; c.maqam = 'free'; c.edited = false; persist(); render(); sendScale(); };
+$('clear').onclick = () => { const c = cur(); c.marks = {}; c.maqam = 'free'; c.sc = null; c.edited = false; persist(); render(); sendScale(); };
 $('panic').onclick = () => { for (let ch = 0; ch < 16; ch++) { tx([0xB0 | ch, 123, 0]); tx([0xB0 | ch, 120, 0]); } };
 $('save').onclick = () => { $('saveName').value = ''; $('saveSheet').classList.remove('hide'); setTimeout(() => $('saveName').focus(), 50); };
 $('saveCancel').onclick = () => $('saveSheet').classList.add('hide');
 $('saveOk').onclick = () => {
   const name = $('saveName').value.trim() || 'מקאם ' + (S.mine.length + 1);
-  const item = { id: 'm' + Date.now(), name, m: Object.assign({}, cur().marks), root: S.root };
-  S.mine.push(item); S.tab = 'my'; S.my = { maqam: item.id, marks: Object.assign({}, item.m), edited: false };
+  const item = { id: 'm' + Date.now(), name, m: Object.assign({}, cur().marks), root: S.root, sc: cur().sc ? cur().sc.slice() : null };
+  S.mine.push(item); S.tab = 'my'; S.my = { maqam: item.id, marks: Object.assign({}, item.m), sc: item.sc, edited: false };
   $('saveSheet').classList.add('hide'); persist(); render(); sendScale();
 };
 $('gear').onclick = $('status').onclick = () => $('setSheet').classList.remove('hide');
