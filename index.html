@@ -166,7 +166,7 @@
 
 <div class="sheet hide" id="setSheet">
   <div class="card">
-    <h3>הגדרות · גרסה 28</h3>
+    <h3>הגדרות · גרסה 29</h3>
     <label for="outSel">שליחה אל (Output)</label>
     <select id="outSel"></select>
     <label for="inSel">קבלה מ (Input)</label>
@@ -364,8 +364,8 @@ const pk = () => (S.playKey === undefined ? 9 : S.playKey);
 // the app works out the transpose. (Maqam choice stays yours — this only sets the transpose.)
 let listening = false, webMic = null, silentTimer = null, stopTimer = null, micName = '', heard = 0;
 let curNote = null, recent = [], tunes = [], livePc = null, liveKey = '';
-let lastVoiced = 0, voicedMs = 0, H48 = new Float64Array(48), C48 = new Float64Array(48), soundMs = 0, prevT = null, guess = null, guessFam = 0, guessP = 0, guessSince = 0, guessAt = 0;
-const LISTEN_MS = 5000;   // the key is decided after 5 seconds of sound
+let lastVoiced = 0, voicedMs = 0, H48 = new Float64Array(48), C48 = new Float64Array(48), S48 = new Float64Array(48), soundMs = 0, prevT = null, guess = null, guessFam = 0, guessP = 0, guessSince = 0, guessAt = 0, checked5 = false;
+const LISTEN_MS = 5000, LISTEN_MAX_MS = 10000;   // decide after 5 s of sound when two readings agree, otherwise after 10 s
 let lastFrameWall = 0, watchTimer = null, restartTried = false, ignoreUntil = 0;
 const nativeAudio = () => !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.audio);
 const setSt = (m) => { $('aStatus').textContent = m; };
@@ -443,10 +443,15 @@ const KM = {"W1":[-1.0225,2.3541,-1.4857,-0.0,-0.0231,0.3122,0.7751,0.5325,0.210
 // (minor-type on A, major-type on C, Sikah-type on E half-flat) from all the notes heard, from any part of a song.
 const homeRel = () => { const mi = S.playMinor !== false, m0 = mi ? pk() : (pk() + 9) % 12; return m0 - 9; };
 function h48Add(m) { const x = ((((m * 100) % 1200) + 1200) % 1200) / 25, lo = Math.floor(x), fr = x - lo; H48[lo % 48] += 1 - fr; H48[(lo + 1) % 48] += fr; }
-function keyProbs() {
+// what was heard, as one profile: each reading counts equally (loose pitch = the melody, mix = all instruments, sal = notes with their harmonics)
+function heardMix(parts) {
+  const IN = new Float64Array(48);
+  for (const P of parts) { const t = P.reduce((x, y) => x + y, 0); if (t) for (let j = 0; j < 48; j++) IN[j] += P[j] / t; }
+  return IN;
+}
+function bestOf(IN) { const { P, F } = keyProbs(IN); let b = 0; for (let i = 1; i < 12; i++) if (P[i] > P[b]) b = i; return { b, fam: F[b].indexOf(Math.max(...F[b])), p: P[b] }; }
+function keyProbs(IN) {
   const B = 48, NH = KM.b1.length, h = new Float64Array(B), K = [-3, -2, -1, 0, 1, 2, 3].map((i) => Math.exp(-0.5 * i * i));
-  const sa = H48.reduce((x, y) => x + y, 0), sc0 = C48.reduce((x, y) => x + y, 0), IN = new Float64Array(B);
-  for (let j = 0; j < B; j++) IN[j] = (sa ? H48[j] / sa : 0) + (sc0 ? C48[j] / sc0 : 0);
   for (let j = 0; j < B; j++) for (let i = -3; i <= 3; i++) h[j] += K[i + 3] * IN[(((j - i) % B) + B) % B];
   let sum = 0, mx = 0; for (let j = 0; j < B; j++) sum += h[j]; for (let j = 0; j < B; j++) { h[j] /= sum || 1; mx = Math.max(mx, h[j]); }
   const sc = new Float64Array(B), fam = new Array(B), rot = new Float64Array(B);
@@ -468,17 +473,23 @@ function keyProbs() {
   }
   return { P, F };
 }
-// Show the best guess as it forms (from 2 s of sound) and decide after 5 s of sound.
+// Show the best guess as it forms (from 2 s of sound). At 5 s, decide if two independent readings agree
+// (the melody with all instruments, and the harmonic-based notes); otherwise keep listening and decide at 10 s.
 function updateGuess(now, force) {   // now = the audio clock of the frame (ms)
   if (now < guessAt) { guessAt = now - 400; guessSince = now; }   // the mic was reopened: its clock started again
   if (soundMs < 2000 || (!force && now - guessAt < 400)) return false;
-  if (!H48.some((v) => v > 0) && !C48.some((v) => v > 0)) return false;
+  if (!H48.some((v) => v > 0) && !C48.some((v) => v > 0) && !S48.some((v) => v > 0)) return false;
   guessAt = now;
-  const { P, F } = keyProbs(); let b = 0; for (let i = 1; i < 12; i++) if (P[i] > P[b]) b = i;
-  if (b !== guess) { guess = b; guessSince = now; }
-  guessP = P[b]; guessFam = F[b].indexOf(Math.max(...F[b]));
-  $('sKey').innerHTML = keyLabel(songKey(b, guessFam)); $('sKey').classList.add('live'); $('sLbl').textContent = 'נשמע כמו:';
-  return soundMs >= LISTEN_MS;
+  const all = bestOf(heardMix([H48, C48, S48]));
+  if (all.b !== guess) { guess = all.b; guessSince = now; }
+  guessP = all.p; guessFam = all.fam;
+  $('sKey').innerHTML = keyLabel(songKey(guess, guessFam)); $('sKey').classList.add('live'); $('sLbl').textContent = 'נשמע כמו:';
+  if (!checked5 && soundMs >= LISTEN_MS) {
+    checked5 = true;
+    const a = bestOf(heardMix([H48, C48])), h = S48.some((v) => v > 0) ? bestOf(S48) : null;
+    if (h && a.b === h.b) { guess = a.b; guessFam = a.fam; return true; }
+  }
+  return soundMs >= LISTEN_MAX_MS;
 }
 function finishListening() {
   closeNote();
@@ -498,9 +509,9 @@ function setSinger(pc) {
 }
 window.__pitch = (hz, clar, rms) => frame(Date.now(), hz, clar, rms);
 window.__pitchBatch = (arr) => { for (const f of arr) frame(f[0], f[1], f[2], f[3]); };
-function chromaFrame(c) {   // whole-sound notes (all instruments) from the iPhone or the web mic
+function chromaFrame(c) {   // whole-sound notes: 48 mix values, then 48 harmonic-based values (iPhone or web mic)
   if (!listening || Date.now() < ignoreUntil || held > 0 || Date.now() - lastKeyAt < 400) return;
-  for (let j = 0; j < 48; j++) C48[j] += +c[j] || 0;
+  for (let j = 0; j < 48; j++) { C48[j] += +c[j] || 0; S48[j] += +c[48 + j] || 0; }
 }
 window.__chromaBatch = (arr) => { for (const f of arr) chromaFrame(f.slice(1)); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && listening) stopListening('ההאזנה נעצרה'); });
@@ -541,18 +552,27 @@ async function startWebMic() {
   const an = ctx.createAnalyser(); an.fftSize = 2048; src.connect(an);
   const an8 = ctx.createAnalyser(); an8.fftSize = 8192; an8.smoothingTimeConstant = 0; src.connect(an8);
   const buf = new Float32Array(2048), spec = new Float32Array(4096), sr = ctx.sampleRate;
-  const kLo = Math.ceil((100 * 8192) / sr), kHi = Math.min(4094, Math.floor((2000 * 8192) / sr)), lv = new Float32Array(kHi + 2);
-  const pos = (k) => ((((1200 * Math.log2((k * sr) / 8192 / 440) + 6900) % 1200) + 1200) % 1200) / 25;
+  const kLo = Math.ceil((100 * 8192) / sr), kHi = Math.min(4094, Math.floor((2000 * 8192) / sr)), kTop = Math.min(4094, Math.floor((4000 * 8192) / sr));
+  const lv = new Float32Array(kTop + 2), pk = new Float32Array(kTop + 2), sc = new Float32Array(160);
+  const stepOf = (f) => ((((1200 * Math.log2(f / 440) + 6900) % 1200) + 1200) % 1200) / 25;
+  const pos = (k) => stepOf((k * sr) / 8192);
+  const cand = [...Array(160)].map((_, i) => { const f0 = 100 * Math.pow(2, i / 48), ks = []; for (let h = 1; h <= 5; h++) { const kk = Math.round((h * f0 * 8192) / sr); if (kk + 1 > kTop) break; ks.push(kk); } return { ks, x: stepOf(f0) }; });
   let tick = 0;
   const timer = setInterval(() => {
     an.getFloatTimeDomainData(buf); const r = yin(buf, sr); frame(Date.now(), r.hz, r.clarity, r.rms);
     if (++tick % 2) return;
     an8.getFloatFrequencyData(spec); let mean = 0;
-    for (let k = kLo; k <= kHi; k++) { lv[k] = Math.pow(10, spec[k] / 20); mean += lv[k]; } mean /= kHi - kLo + 1;
+    for (let k = kLo; k <= kTop; k++) lv[k] = Math.pow(10, spec[k] / 20);
+    for (let k = kLo; k <= kHi; k++) mean += lv[k]; mean /= kHi - kLo + 1;
     if (!(mean > 1e-9)) return;
-    for (let k = kLo; k <= kHi; k++) lv[k] = Math.log1p(lv[k] / mean);
-    const c = new Float64Array(48);
-    for (let k = kLo + 1; k < kHi; k++) if (lv[k] > 1 && lv[k] > lv[k - 1] && lv[k] >= lv[k + 1]) { const x = pos(k), lo = Math.floor(x), fr = x - lo; c[lo % 48] += lv[k] * (1 - fr); c[(lo + 1) % 48] += lv[k] * fr; }
+    for (let k = kLo; k <= kTop; k++) lv[k] = Math.log1p(lv[k] / mean);
+    pk.fill(0); for (let k = kLo + 1; k < kTop; k++) if (lv[k] > 1 && lv[k] > lv[k - 1] && lv[k] >= lv[k + 1]) pk[k] = lv[k];
+    const c = new Float64Array(96);
+    for (let k = kLo + 1; k < kHi; k++) if (pk[k] > 0) { const x = pos(k), lo = Math.floor(x), fr = x - lo; c[lo % 48] += pk[k] * (1 - fr); c[(lo + 1) % 48] += pk[k] * fr; }
+    for (let i = 0; i < 160; i++) { let s2 = 0, wgt = 1; for (const kk of cand[i].ks) { s2 += wgt * Math.max(pk[kk - 1], pk[kk], pk[kk + 1]); wgt *= 0.8; } sc[i] = s2; }
+    const tops = []; for (let i = 1; i < 159; i++) if (sc[i] > 0 && sc[i] >= sc[i - 1] && sc[i] >= sc[i + 1]) tops.push(i);
+    tops.sort((a, b) => sc[b] - sc[a]);
+    for (const i of tops.slice(0, 4)) { const x = cand[i].x, lo = Math.floor(x), fr = x - lo; c[48 + (lo % 48)] += sc[i] * (1 - fr); c[48 + ((lo + 1) % 48)] += sc[i] * fr; }
     chromaFrame(c);
   }, 50);
   webMic = { stream, ctx, timer };
@@ -560,7 +580,7 @@ async function startWebMic() {
 function stopWebMic() { if (!webMic) return; clearInterval(webMic.timer); webMic.stream.getTracks().forEach((t) => t.stop()); try { webMic.ctx.close(); } catch (e) {} webMic = null; }
 async function startListening() {
   curNote = null; recent = []; tunes = []; livePc = null; liveKey = ''; heard = 0; listening = true; renderRecent();
-  lastVoiced = 0; voicedMs = 0; H48 = new Float64Array(48); C48 = new Float64Array(48); soundMs = 0; prevT = null; guess = null; guessFam = 0; guessP = 0; guessSince = 0; guessAt = 0; tauVal = 0;
+  lastVoiced = 0; voicedMs = 0; H48 = new Float64Array(48); C48 = new Float64Array(48); S48 = new Float64Array(48); soundMs = 0; prevT = null; checked5 = false; guess = null; guessFam = 0; guessP = 0; guessSince = 0; guessAt = 0; tauVal = 0;
   ignoreUntil = Date.now() + 150; lastFrameWall = Date.now(); restartTried = false;
   clearInterval(watchTimer);
   watchTimer = setInterval(() => {   // the mic went quiet (did not open, cable/audio change): reopen once, then say so

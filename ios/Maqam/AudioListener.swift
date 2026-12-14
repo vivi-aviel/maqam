@@ -101,7 +101,7 @@ final class AudioListener: NSObject, WKScriptMessageHandler {
                     let r = Pitch.analyze(win, sampleRate: sr)
                     frames.append(String(format: "[%.1f,%.2f,%.3f,%.5f]", t, r.hz, r.clarity, r.rms))
                     if let c = self.mix.add(win, sampleRate: sr) {
-                        mixes.append(String(format: "[%.1f,", t) + c.map { String(format: "%.1f", $0) }.joined(separator: ",") + "]")
+                        mixes.append(String(format: "[%.1f,", t) + (c.mix + c.sal).map { String(format: "%.1f", $0) }.joined(separator: ",") + "]")
                     }
                 }
                 guard !frames.isEmpty else { return }
@@ -201,8 +201,9 @@ enum Pitch {
     }
 }
 
-/// Whole-sound note profile: the strongest spectral peaks between 100 and 2000 Hz, folded into 48 steps of 25 cents.
-/// One profile for every two 2048-sample windows (8192-point FFT), so a song with a band counts all its instruments.
+/// Whole-sound note profiles, one for every two 2048-sample windows (8192-point FFT), folded into 48 steps of 25 cents:
+/// mix = the strongest spectral peaks between 100 and 2000 Hz (all instruments);
+/// sal = the 4 notes (100-1000 Hz) whose harmonics are most present, so an overtone does not count as a note of its own.
 final class MixProfile {
     private let n = 8192
     private let log2n: vDSP_Length = 13
@@ -216,6 +217,10 @@ final class MixProfile {
     private var kHi = 0
     private var binLo: [Int] = []
     private var binFr: [Float] = []
+    private var kTop = 0
+    private var candK: [[Int]] = []      // FFT bins of the first 5 harmonics of each candidate note
+    private var candLo: [Int] = []
+    private var candFr: [Float] = []
 
     init() {
         setup = vDSP_create_fftsetup(13, FFTRadix(kFFTRadix2))!
@@ -237,19 +242,38 @@ final class MixProfile {
         rate = sr
         kLo = Int((100.0 * Double(n) / sr).rounded(.up))
         kHi = min(n / 2 - 2, Int((2000.0 * Double(n) / sr).rounded(.down)))
+        kTop = min(n / 2 - 2, Int((4000.0 * Double(n) / sr).rounded(.down)))
         binLo = [Int](repeating: 0, count: kHi + 2)
         binFr = [Float](repeating: 0, count: kHi + 2)
         for k in kLo...(kHi + 1) {
-            let f = Double(k) * sr / Double(n)
-            var x = (1200 * log2(f / 440) + 6900).truncatingRemainder(dividingBy: 1200)
-            if x < 0 { x += 1200 }
-            x /= 25
+            let x = MixProfile.step(Double(k) * sr / Double(n))
             binLo[k] = Int(x.rounded(.down))
             binFr[k] = Float(x - x.rounded(.down))
         }
+        candK = []; candLo = []; candFr = []
+        for i in 0..<160 {
+            let f0 = 100.0 * pow(2.0, Double(i) / 48.0)
+            var ks: [Int] = []
+            for h in 1...5 {
+                let kk = Int((Double(h) * f0 * Double(n) / sr).rounded())
+                if kk + 1 > kTop { break }
+                ks.append(kk)
+            }
+            candK.append(ks)
+            let x = MixProfile.step(f0)
+            candLo.append(Int(x.rounded(.down)))
+            candFr.append(Float(x - x.rounded(.down)))
+        }
     }
 
-    func add(_ win: [Float], sampleRate sr: Double) -> [Float]? {
+    /// Position of a frequency in 25-cent steps inside the octave (0..<48), C = 0.
+    private static func step(_ f: Double) -> Double {
+        var x = (1200 * log2(f / 440) + 6900).truncatingRemainder(dividingBy: 1200)
+        if x < 0 { x += 1200 }
+        return x / 25
+    }
+
+    func add(_ win: [Float], sampleRate sr: Double) -> (mix: [Float], sal: [Float])? {
         if sr != rate { prepare(sr); reset() }
         ring.removeFirst(win.count)
         ring.append(contentsOf: win)
@@ -280,13 +304,33 @@ final class MixProfile {
         for k in kLo...kHi { mean += mags[k] }
         mean /= Float(kHi - kLo + 1)
         var out = [Float](repeating: 0, count: 48)
-        guard mean > 1e-9 else { return out }
-        var level = [Float](repeating: 0, count: kHi + 2)
-        for k in kLo...kHi { level[k] = Float(log1p(Double(mags[k] / mean))) }
-        for k in (kLo + 1)..<kHi where level[k] > 1 && level[k] > level[k - 1] && level[k] >= level[k + 1] {
-            out[binLo[k] % 48] += level[k] * (1 - binFr[k])
-            out[(binLo[k] + 1) % 48] += level[k] * binFr[k]
+        var sal = [Float](repeating: 0, count: 48)
+        guard mean > 1e-9 else { return (out, sal) }
+        var level = [Float](repeating: 0, count: kTop + 2)
+        for k in kLo...kTop { level[k] = Float(log1p(Double(mags[k] / mean))) }
+        var peak = [Float](repeating: 0, count: kTop + 2)
+        for k in (kLo + 1)..<kTop where level[k] > 1 && level[k] > level[k - 1] && level[k] >= level[k + 1] { peak[k] = level[k] }
+        for k in (kLo + 1)..<kHi where peak[k] > 0 {
+            out[binLo[k] % 48] += peak[k] * (1 - binFr[k])
+            out[(binLo[k] + 1) % 48] += peak[k] * binFr[k]
         }
-        return out
+        var score = [Float](repeating: 0, count: 160)
+        for i in 0..<160 {
+            var sc: Float = 0
+            var w: Float = 1
+            for kk in candK[i] {
+                sc += w * max(peak[kk - 1], peak[kk], peak[kk + 1])
+                w *= 0.8
+            }
+            score[i] = sc
+        }
+        var tops: [Int] = []
+        for i in 1..<159 where score[i] > 0 && score[i] >= score[i - 1] && score[i] >= score[i + 1] { tops.append(i) }
+        tops.sort { score[$0] > score[$1] }
+        for i in tops.prefix(4) {
+            sal[candLo[i] % 48] += score[i] * (1 - candFr[i])
+            sal[(candLo[i] + 1) % 48] += score[i] * candFr[i]
+        }
+        return (out, sal)
     }
 }
