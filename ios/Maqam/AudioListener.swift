@@ -7,6 +7,8 @@ final class AudioListener: NSObject, WKScriptMessageHandler {
     weak var webView: WKWebView?
     private let engine = AVAudioEngine()
     private var running = false
+    private var wanted = false      // the page asked to listen (and has not asked to stop)
+    private var restarts = 0        // automatic restarts in this listen, after audio changes
     private var pending: [Float] = []
     private var samplesDone: Double = 0
 
@@ -15,7 +17,7 @@ final class AudioListener: NSObject, WKScriptMessageHandler {
         let nc = NotificationCenter.default
         // phone call / Siri / another app took the mic
         nc.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] n in
-            guard let self = self, self.running,
+            guard let self = self, self.running || self.wanted,
                   let raw = n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
                   AVAudioSession.InterruptionType(rawValue: raw) == .began else { return }
             self.stop()
@@ -27,10 +29,19 @@ final class AudioListener: NSObject, WKScriptMessageHandler {
             self.engine.inputNode.removeTap(onBus: 0)
             self.engine.stop()
             self.running = false
-            self.begin()
+            self.restarts += 1
+            guard self.restarts <= 3 else {
+                self.wanted = false
+                self.js("window.__micError && window.__micError('המיקרופון נעצר – לחץ Listen שוב')")
+                return
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                guard let self = self, self.wanted, !self.running else { return }
+                self.begin()
+            }
         }
         nc.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            guard let self = self, self.running else { return }
+            guard let self = self, self.running || self.wanted else { return }
             self.stop()
             self.js("window.__micError && window.__micError('ההאזנה נעצרה')")
         }
@@ -42,11 +53,12 @@ final class AudioListener: NSObject, WKScriptMessageHandler {
     }
 
     private func start() {
+        wanted = true; restarts = 0
         guard !running else { return }
         pending = []; samplesDone = 0
         AVAudioSession.sharedInstance().requestRecordPermission { [weak self] granted in
             DispatchQueue.main.async {
-                guard let self = self else { return }
+                guard let self = self, self.wanted else { return }
                 guard granted else { self.js("window.__micError && window.__micError('אין הרשאה למיקרופון – אפשר לאשר בהגדרות')"); return }
                 self.begin()
             }
@@ -66,6 +78,12 @@ final class AudioListener: NSObject, WKScriptMessageHandler {
             js("window.__micInfo && window.__micInfo(" + jsString(inName) + ")")
             let input = engine.inputNode
             let format = input.outputFormat(forBus: 0)
+            guard format.sampleRate > 0, format.channelCount > 0 else {
+                wanted = false
+                try? session.setActive(false, options: .notifyOthersOnDeactivation)
+                js("window.__micError && window.__micError('המיקרופון לא זמין כרגע – לחץ Listen שוב')")
+                return
+            }
             input.removeTap(onBus: 0)
             input.installTap(onBus: 0, bufferSize: 2048, format: format) { [weak self] buffer, _ in
                 guard let self = self, let channel = buffer.floatChannelData?[0] else { return }
@@ -88,11 +106,20 @@ final class AudioListener: NSObject, WKScriptMessageHandler {
             try engine.start()
             running = true
         } catch {
-            js("window.__micError && window.__micError('המיקרופון לא נפתח')")
+            wanted = false
+            cleanupInput()
+            js("window.__micError && window.__micError('המיקרופון לא נפתח – לחץ Listen שוב')")
         }
     }
 
+    private func cleanupInput() {
+        engine.inputNode.removeTap(onBus: 0)
+        if engine.isRunning { engine.stop() }
+        running = false
+    }
+
     private func stop() {
+        wanted = false
         guard running else { return }
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
