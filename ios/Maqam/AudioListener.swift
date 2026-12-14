@@ -1,3 +1,4 @@
+import Accelerate
 import AVFoundation
 import UIKit
 import WebKit
@@ -11,6 +12,7 @@ final class AudioListener: NSObject, WKScriptMessageHandler {
     private var restarts = 0        // automatic restarts in this listen, after audio changes
     private var pending: [Float] = []
     private var samplesDone: Double = 0
+    private let mix = MixProfile()   // whole-sound notes (all instruments), for songs played from speakers
 
     override init() {
         super.init()
@@ -55,7 +57,7 @@ final class AudioListener: NSObject, WKScriptMessageHandler {
     private func start() {
         wanted = true; restarts = 0
         guard !running else { return }
-        pending = []; samplesDone = 0
+        pending = []; samplesDone = 0; mix.reset()
         AVAudioSession.sharedInstance().requestRecordPermission { [weak self] granted in
             DispatchQueue.main.async {
                 guard let self = self, self.wanted else { return }
@@ -90,6 +92,7 @@ final class AudioListener: NSObject, WKScriptMessageHandler {
                 let sr = buffer.format.sampleRate
                 self.pending.append(contentsOf: UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength)))
                 var frames: [String] = []
+                var mixes: [String] = []
                 while self.pending.count >= 2048 {
                     let win = Array(self.pending[0..<2048])
                     self.pending.removeFirst(2048)
@@ -97,9 +100,13 @@ final class AudioListener: NSObject, WKScriptMessageHandler {
                     let t = self.samplesDone / sr * 1000
                     let r = Pitch.analyze(win, sampleRate: sr)
                     frames.append(String(format: "[%.1f,%.2f,%.3f,%.5f]", t, r.hz, r.clarity, r.rms))
+                    if let c = self.mix.add(win, sampleRate: sr) {
+                        mixes.append(String(format: "[%.1f,", t) + c.map { String(format: "%.1f", $0) }.joined(separator: ",") + "]")
+                    }
                 }
                 guard !frames.isEmpty else { return }
-                let js = "window.__pitchBatch && window.__pitchBatch([" + frames.joined(separator: ",") + "])"
+                var js = "window.__pitchBatch && window.__pitchBatch([" + frames.joined(separator: ",") + "])"
+                if !mixes.isEmpty { js += ";window.__chromaBatch && window.__chromaBatch([" + mixes.joined(separator: ",") + "])" }
                 DispatchQueue.main.async { self.js(js) }
             }
             engine.prepare()
@@ -168,16 +175,8 @@ enum Pitch {
             cmnd[tau] = running > 0 ? sum * Float(tau) / running : 1
         }
 
-        var tau = minTau
-        var found = -1
-        while tau < maxTau {
-            if cmnd[tau] < 0.2 {
-                while tau + 1 < maxTau && cmnd[tau + 1] < cmnd[tau] { tau += 1 }
-                found = tau
-                break
-            }
-            tau += 1
-        }
+        var found = firstDip(cmnd, minTau, maxTau, 0.2)
+        if found < 0 { found = firstDip(cmnd, minTau, maxTau, 0.35) }
         guard found > 0 else { return nil }
 
         var period = Double(found)
@@ -187,5 +186,107 @@ enum Pitch {
             if den != 0 { period += Double((a - c) / (2 * den)) }
         }
         return (sampleRate / period, Double(1 - cmnd[found]))
+    }
+
+    private static func firstDip(_ cmnd: [Float], _ minTau: Int, _ maxTau: Int, _ threshold: Float) -> Int {
+        var tau = minTau
+        while tau < maxTau {
+            if cmnd[tau] < threshold {
+                while tau + 1 < maxTau && cmnd[tau + 1] < cmnd[tau] { tau += 1 }
+                return tau
+            }
+            tau += 1
+        }
+        return -1
+    }
+}
+
+/// Whole-sound note profile: the strongest spectral peaks between 100 and 2000 Hz, folded into 48 steps of 25 cents.
+/// One profile for every two 2048-sample windows (8192-point FFT), so a song with a band counts all its instruments.
+final class MixProfile {
+    private let n = 8192
+    private let log2n: vDSP_Length = 13
+    private let setup: FFTSetup
+    private var window: [Float]
+    private var ring: [Float]
+    private var filled = 0
+    private var count = 0
+    private var rate: Double = 0
+    private var kLo = 0
+    private var kHi = 0
+    private var binLo: [Int] = []
+    private var binFr: [Float] = []
+
+    init() {
+        setup = vDSP_create_fftsetup(13, FFTRadix(kFFTRadix2))!
+        var w = [Float](repeating: 0, count: 8192)
+        vDSP_hann_window(&w, vDSP_Length(8192), Int32(vDSP_HANN_NORM))
+        window = w
+        ring = [Float](repeating: 0, count: 8192)
+    }
+
+    deinit { vDSP_destroy_fftsetup(setup) }
+
+    func reset() {
+        ring = [Float](repeating: 0, count: n)
+        filled = 0
+        count = 0
+    }
+
+    private func prepare(_ sr: Double) {
+        rate = sr
+        kLo = Int((100.0 * Double(n) / sr).rounded(.up))
+        kHi = min(n / 2 - 2, Int((2000.0 * Double(n) / sr).rounded(.down)))
+        binLo = [Int](repeating: 0, count: kHi + 2)
+        binFr = [Float](repeating: 0, count: kHi + 2)
+        for k in kLo...(kHi + 1) {
+            let f = Double(k) * sr / Double(n)
+            var x = (1200 * log2(f / 440) + 6900).truncatingRemainder(dividingBy: 1200)
+            if x < 0 { x += 1200 }
+            x /= 25
+            binLo[k] = Int(x.rounded(.down))
+            binFr[k] = Float(x - x.rounded(.down))
+        }
+    }
+
+    func add(_ win: [Float], sampleRate sr: Double) -> [Float]? {
+        if sr != rate { prepare(sr); reset() }
+        ring.removeFirst(win.count)
+        ring.append(contentsOf: win)
+        filled = min(n, filled + win.count)
+        count += 1
+        guard filled >= n, count % 2 == 0 else { return nil }
+        var xw = [Float](repeating: 0, count: n)
+        vDSP_vmul(ring, 1, window, 1, &xw, 1, vDSP_Length(n))
+        var re = [Float](repeating: 0, count: n / 2)
+        var im = [Float](repeating: 0, count: n / 2)
+        var mags = [Float](repeating: 0, count: n / 2)
+        let half = n / 2
+        re.withUnsafeMutableBufferPointer { rp in
+            im.withUnsafeMutableBufferPointer { ip in
+                var split = DSPSplitComplex(realp: rp.baseAddress!, imagp: ip.baseAddress!)
+                xw.withUnsafeBufferPointer { xp in
+                    xp.baseAddress!.withMemoryRebound(to: DSPComplex.self, capacity: half) { cp in
+                        vDSP_ctoz(cp, 2, &split, 1, vDSP_Length(half))
+                    }
+                }
+                vDSP_fft_zrip(setup, &split, 1, log2n, FFTDirection(FFT_FORWARD))
+                mags.withUnsafeMutableBufferPointer { mp in
+                    vDSP_zvabs(&split, 1, mp.baseAddress!, 1, vDSP_Length(half))
+                }
+            }
+        }
+        var mean: Float = 0
+        for k in kLo...kHi { mean += mags[k] }
+        mean /= Float(kHi - kLo + 1)
+        var out = [Float](repeating: 0, count: 48)
+        guard mean > 1e-9 else { return out }
+        var level = [Float](repeating: 0, count: kHi + 2)
+        for k in kLo...kHi { level[k] = Float(log1p(Double(mags[k] / mean))) }
+        for k in (kLo + 1)..<kHi where level[k] > 1 && level[k] > level[k - 1] && level[k] >= level[k + 1] {
+            out[binLo[k] % 48] += level[k] * (1 - binFr[k])
+            out[(binLo[k] + 1) % 48] += level[k] * binFr[k]
+        }
+        return out
     }
 }
