@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-15-intel   # Intel Mac: the arm64 Macs are often out of capacity
     steps:
       - uses: actions/checkout@v4
 
